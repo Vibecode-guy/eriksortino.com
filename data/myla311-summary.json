@@ -1,0 +1,166 @@
+{
+  "retrievedAt": "2026-11-29T23:46:47.411138+00:00",
+  "source": "https://data.lacity.org/resource/b7dx-7gc3.json",
+  "cohort": "createddate >= '2024-01-01T00:00:00' and createddate < '2025-01-01T00:00:00'",
+  "queries": {
+    "[[\"$select\",\"count(*) as count\"],[\"$where\",\"createddate >= '2024-01-01T00:00:00' and createddate < '2025-01-01T00:00:00'\"]]": [
+      {
+        "count": "1442347"
+      }
+    ],
+    "[[\"$group\",\"status\"],[\"$order\",\"count DESC\"],[\"$select\",\"status,count(*) as count\"],[\"$where\",\"createddate >= '2024-01-01T00:00:00' and createddate < '2025-01-01T00:00:00'\"]]": [
+      {
+        "status": "Closed",
+        "count": "1311534"
+      },
+      {
+        "status": "Cancelled",
+        "count": "61979"
+      },
+      {
+        "status": "Pending",
+        "count": "42950"
+      },
+      {
+        "status": "Open",
+        "count": "24040"
+      },
+      {
+        "status": "Referred Out",
+        "count": "1643"
+      },
+      {
+        "status": "Forward",
+        "count": "201"
+      }
+    ],
+    "[[\"$group\",\"requesttype\"],[\"$limit\",\"8\"],[\"$order\",\"count DESC\"],[\"$select\",\"requesttype,count(*) as count\"],[\"$where\",\"createddate >= '2024-01-01T00:00:00' and createddate < '2025-01-01T00:00:00'\"]]": [
+      {
+        "requesttype": "Bulky Items",
+        "count": "674512"
+      },
+      {
+        "requesttype": "Graffiti Removal",
+        "count": "317375"
+      },
+      {
+        "requesttype": "Metal/Household Appliances",
+        "count": "119096"
+      },
+      {
+        "requesttype": "Illegal Dumping Pickup",
+        "count": "114268"
+      },
+      {
+        "requesttype": "Homeless Encampment",
+        "count": "85994"
+      },
+      {
+        "requesttype": "Electronic Waste",
+        "count": "39579"
+      },
+      {
+        "requesttype": "Dead Animal Removal",
+        "count": "32398"
+      },
+      {
+        "requesttype": "Multiple Streetlight Issue",
+        "count": "25747"
+      }
+    ],
+    "[[\"$select\",\"count(distinct requesttype) as count\"],[\"$where\",\"createddate >= '2024-01-01T00:00:00' and createddate < '2025-01-01T00:00:00'\"]]": [
+      {
+        "count": "12"
+      }
+    ],
+    "[[\"$select\",\"count(distinct owner) as count\"],[\"$where\",\"createddate >= '2024-01-01T00:00:00' and createddate < '2025-01-01T00:00:00'\"]]": [
+      {
+        "count": "12"
+      }
+    ],
+    "[[\"$group\",\"requestsource\"],[\"$limit\",\"8\"],[\"$order\",\"count DESC\"],[\"$select\",\"requestsource,count(*) as count\"],[\"$where\",\"createddate >= '2024-01-01T00:00:00' and createddate < '2025-01-01T00:00:00'\"]]": [
+      {
+        "requestsource": "Call",
+        "count": "558906"
+      },
+      {
+        "requestsource": "Mobile App",
+        "count": "501421"
+      },
+      {
+        "requestsource": "Self Service",
+        "count": "239369"
+      },
+      {
+        "requestsource": "Driver Self Report",
+        "count": "135633"
+      },
+      {
+        "requestsource": "Council's Office",
+        "count": "3695"
+      },
+      {
+        "requestsource": "Email",
+        "count": "2776"
+      },
+      {
+        "requestsource": "Voicemail",
+        "count": "442"
+      },
+      {
+        "requestsource": "Social",
+        "count": "76"
+      }
+    ],
+    "[[\"$group\",\"date_extract_m(createddate)\"],[\"$order\",\"month\"],[\"$select\",\"date_extract_m(createddate) as month,count(*) as count\"],[\"$where\",\"createddate >= '2024-01-01T00:00:00' and createddate < '2025-01-01T00:00:00'\"]]": [
+      {
+        "month": "1",
+        "count": "124815"
+      },
+      {
+        "month": "2",
+        "count": "98078"
+      },
+      {
+        "month": "3",
+        "count": "115786"
+      },
+      {
+        "month": "4",
+        "count": "118652"
+      },
+      {
+        "month": "5",
+        "count": "119528"
+      },
+      {
+        "month": "6",
+        "count": "116022"
+      },
+      {
+        "month": "7",
+        "count": "138757"
+      },
+      {
+        "month": "8",
+        "count": "130422"
+      },
+      {
+        "month": "9",
+        "count": "127864"
+      },
+      {
+        "month": "10",
+        "count": "124136"
+      },
+      {
+        "month": "11",
+        "count": "108771"
+      },
+      {
+        "month": "12",
+        "count": "119516"
+      }
+    ]
+  }
+}
