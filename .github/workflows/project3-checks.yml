@@ -2,6 +2,8 @@ name: Project 3 AV command center checks
 on:
   push:
     paths:
+      - scripts/project3-tour.js
+      - scripts/test-project3-tour.cjs
       - project3-av-command-center.html
       - index.html
       - scripts/project3-street-map.js
@@ -46,6 +48,8 @@ jobs:
           node --check scripts/test-project3-geo.cjs
           node --check scripts/project3-map-density.js
           node --check scripts/test-project3-map-density.cjs
+          node --check scripts/project3-tour.js
+          node --check scripts/test-project3-tour.cjs
           node --check scripts/project3-engine.js
           node --check scripts/project3-analytics.js
           node --check scripts/project3-planning.js
@@ -59,7 +63,7 @@ jobs:
           node --check scripts/test-project3-offer-denominators.cjs
           node --check scripts/test-project3-accessibility-static.cjs
           node --check scripts/test-project3-lifecycle-acceptance.cjs
-          node --test scripts/test-project3-fleet-size-contract.cjs scripts/test-project3-seeded-fixtures.cjs scripts/test-project3-offer-denominators.cjs scripts/test-project3-dispatch-ranking.cjs scripts/test-project3-engine.cjs scripts/test-project3-analytics.cjs scripts/test-project3-planning.cjs scripts/test-project3-map-density.cjs scripts/test-project3-geo.cjs scripts/test-project3-street-map.cjs scripts/test-project3-routing.cjs scripts/test-project3-lifecycle-acceptance.cjs scripts/test-project3-accessibility-static.cjs
+          node --test scripts/test-project3-tour.cjs scripts/test-project3-fleet-size-contract.cjs scripts/test-project3-seeded-fixtures.cjs scripts/test-project3-offer-denominators.cjs scripts/test-project3-dispatch-ranking.cjs scripts/test-project3-engine.cjs scripts/test-project3-analytics.cjs scripts/test-project3-planning.cjs scripts/test-project3-map-density.cjs scripts/test-project3-geo.cjs scripts/test-project3-street-map.cjs scripts/test-project3-routing.cjs scripts/test-project3-lifecycle-acceptance.cjs scripts/test-project3-accessibility-static.cjs
       - name: Validate static integration, disclosure and inline JS
         run: |
           node - <<'NODE'
