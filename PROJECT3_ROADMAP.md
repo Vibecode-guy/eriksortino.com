@@ -403,3 +403,14 @@
 - **P0:** Verify CI and Pages; browser acceptance for safety, transfer, dispatch, cancellation, recovery, KPI reconciliation and independent status controls.
 - **P1:** Validate public LA geography/attribution, permitted routing source and labeled fallback; audit scenario costs and KPI denominators; mobile and keyboard accessibility.
 - **P2:** Measure 240-vehicle UI performance and expose deterministic seed/count controls after reset acceptance. Existing 100-vehicle/six-team engine and planning features preserved. Projects 1/2 untouched; synthetic data only.
+
+
+### 2026-11-30 — Digital twin expansion (approved)
+- Verified main commit f3a15251: Project 3 CI run 46334460682 and Pages run 46334460693 both succeeded. Independent browser acceptance remains outstanding.
+- P0: Browser-driven guided demo, incident lifecycle, passenger transfer, provider reassignment, KPI reconciliation, keyboard/mobile and 240-vehicle performance. Do not duplicate existing engine tests.
+- P1: Audit planner cost and SLA denominators; implement same-cohort dispatch policy comparison (manual-style deterministic baseline versus ETA/cost optimization), report response, cost, SLA, queue and downtime with explicit assumptions. Keep six crews and identical seeded demand; do not claim real savings.
+- P1: Add deterministic simulation clock and event scheduler, provider rejection/reassignment and SLA escalation; preserve manual controls and safety gates.
+- P1: Verify permitted road-network routing, provenance and fallback; no live traffic claims.
+- P2: Model charging, maintenance, shifts, vehicle exposure and downtime; only calculate trip utilization or per-mile KPIs after modeling trips and mileage.
+- P2: Predictive staging, executive briefing/export, methodology and architecture; distinguish modeled outcomes from observed results.
+- Preserve Projects 1/2, synthetic-only data, and existing twice-daily schedule. Each increment requires regression evidence and deployment checks.
