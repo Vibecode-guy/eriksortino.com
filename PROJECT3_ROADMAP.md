@@ -414,3 +414,15 @@
 - P2: Model charging, maintenance, shifts, vehicle exposure and downtime; only calculate trip utilization or per-mile KPIs after modeling trips and mileage.
 - P2: Predictive staging, executive briefing/export, methodology and architecture; distinguish modeled outcomes from observed results.
 - Preserve Projects 1/2, synthetic-only data, and existing twice-daily schedule. Each increment requires regression evidence and deployment checks.
+
+
+### 2026-11-30 — Community-inspired operational depth (approved)
+These are proposed synthetic portfolio features inspired by fleet-management and AV passenger discussions, not verified operator requirements or company performance claims. Inventory current code before each increment; extend existing controls instead of duplicating them. Earlier P0 reliability and P1 dispatch comparison remain prerequisites.
+- [ ] P1: Append-only simulated incident decision audit trail and deterministic replay; record clock, actor/role, transition, reason and cost changes. Add vehicle digital passport linking incidents, maintenance, readiness and cost history.
+- [ ] P1: Remote assistance triage (advisory only, never remote driving), engineering/safety escalation, passenger replacement versus roadside ETA comparison, accessibility accommodations, and return-to-service inspection clearance. Extend existing passenger safety/transfer gates; never bypass them.
+- [ ] P1: Alert acknowledgement, severity/escalation, shift handover of unresolved incidents, telemetry freshness/disconnection and data quality validation; geofenced service/depot/restricted zones using clearly sourced public geography or explicitly fictional boundaries.
+- [ ] P2: Mileage/time-based preventive maintenance, repair work orders, parts inventory, cleaning assignments, charging and readiness; simulated mileage must exist before mileage-based metrics. Separate vehicle lifecycle/TCO from incident COGS.
+- [ ] P2: Vendor quote versus final invoice reconciliation, customer refunds/ride credits separately accounted for, lost-and-found case/item tracking, CSV exports and executive reporting. Use fictional identifiers and no personal data.
+- [ ] P2: Model fictional roles for fleet response, rider support, field recovery, maintenance, fleet logistics, engineering/safety; queue capacity and shift staffing; preserve six recovery teams as baseline.
+- [ ] P2: Scenario library with problem, assumptions, seeded inputs, response, cost/SLA/downtime outcomes and lessons: stadium surge, LAX passenger interruption, communications outage, provider no-show, simultaneous breakdowns, charger outage, software recall, complaint spike, budget cut, and 1,000-vehicle expansion. Treat 1,000 as a separate scale benchmark after 240-vehicle acceptance, not a supported interactive size until measured.
+- [ ] Acceptance: deterministic replay and reset; no double-counted costs; explicit denominators; safe state transitions and return-to-service gates; role and queue consistency; keyboard/mobile accessibility; regression and deployment evidence. No confidential data or claims of real telemetry, savings or actual operator procedures.
