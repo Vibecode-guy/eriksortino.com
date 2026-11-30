@@ -32,3 +32,30 @@ test('invalid state and impossible fleet exposure are rejected',()=>{
  assert.throws(()=>A.summarize({minute:-1,incidents:[],vehicles:[],providers:[]}),/Invalid/);
  const s=E.initialState();E.createIncident(s,'AV-101','door_ajar');s.minute=0;s.incidents[0].created=-20;assert.throws(()=>A.summarize(s),/exceeds fleet exposure/);
 });
+test('COGS includes completed-job extras, excludes active jobs and keeps cents',()=>{
+ const s=E.initialState(),i=E.createIncident(s,'AV-101','door_ajar');E.assign(s,i.id,'P-01');
+ E.recordAdditionalCharge(s,i.id,12.34,'Wait time');
+ assert.equal(A.cogs(s).averageCogs,null);assert.equal(A.cogs(s).extras,0);
+ for(let n=0;n<3;n++)E.advance(s,i.id);
+ const active=E.createIncident(s,'AV-107','immobilized');E.assign(s,active.id,'P-02');E.recordAdditionalCharge(s,active.id,90,'Active job extra');
+ const costs=A.cogs(s),p=costs.providers.find(x=>x.id==='P-01');
+ assert.equal(p.completedJobs,1);assert.equal(p.extras,12.34);assert.equal(p.averageCogs,i.cost+12.34);
+ assert.equal(costs.totalCogs,p.totalCogs);assert.equal(costs.averageCogs,p.averageCogs);
+ assert.equal(costs.providers.find(x=>x.id==='P-02').averageCogs,null);
+});
+test('COGS allocates two-provider recovery base fees and extras once',()=>{
+ const s=E.initialState(),i=E.createIncident(s,'AV-101','flat_tire');E.assign(s,i.id,'P-01');E.advance(s,i.id);E.advance(s,i.id);
+ E.recordAdditionalCharge(s,i.id,10,'Assessment extra');E.requestRecovery(s,i.id,'P-02');E.advance(s,i.id);E.advance(s,i.id);E.advance(s,i.id);
+ const costs=A.cogs(s),first=costs.providers.find(x=>x.id==='P-01'),second=costs.providers.find(x=>x.id==='P-02');
+ const recoveryBase=s.providers.find(x=>x.id==='P-02').baseCost;
+ assert.equal(first.baseCost,i.cost-recoveryBase);assert.equal(first.extras,10);assert.equal(second.baseCost,recoveryBase);
+ assert.equal(first.completedJobs,1);assert.equal(second.completedJobs,1);assert.equal(costs.completedJobs,1);
+ assert.equal(costs.providers.reduce((sum,p)=>sum+p.totalCogs,0),costs.totalCogs);
+ assert.equal(costs.averageCogs,i.cost+10);
+});
+test('cancelled-only provider extras do not create fictitious completed services',()=>{
+ const s=E.initialState(),i=E.createIncident(s,'AV-101','door_ajar');E.assign(s,i.id,'P-01');E.recordAdditionalCharge(s,i.id,20,'Callout fee');E.cancelProviderAssignment(s,i.id,'Unable to attend');finish(s,i.id,'P-02');
+ const costs=A.cogs(s),cancelled=costs.providers.find(x=>x.id==='P-01');
+ assert.equal(cancelled.totalCogs,20);assert.equal(cancelled.completedJobs,0);assert.equal(cancelled.averageCogs,null);
+ assert.equal(costs.providers.reduce((sum,p)=>sum+p.totalCogs,0),costs.totalCogs);
+});
