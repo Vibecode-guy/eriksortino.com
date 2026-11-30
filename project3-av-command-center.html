@@ -75,9 +75,30 @@ h1{font-size:clamp(30px,3.4vw,48px);margin:16px 0 8px}
 /* Keyboard focus on SVG Leaflet vehicle markers must remain visible over map tiles. */
 #streetMap .leaflet-interactive:focus-visible{outline:4px solid var(--gold);outline-offset:4px;stroke-width:5px;filter:drop-shadow(0 0 3px #08121d)}
 #streetMap{height:430px;max-height:65vh;border:1px solid var(--edge);border-radius:10px;background:#102838}#streetMap[hidden]{display:none}.map-toggle{margin:9px 0}.leaflet-container{font:13px system-ui,sans-serif}@media(max-width:570px){#streetMap{height:300px}}
+
+/* Recruiter walkthrough and focused workspace views. */
+[hidden]{display:none!important}
+body{font-size:16px}.hero .intro{font-size:1rem}.context-line,.tag,.brand,.kpi span,.analytics-note,label,.fact span,.planning-method{font-size:.875rem}
+h3{font-size:1rem}.tour{margin:20px 0;padding:20px;border:1px solid #458c94;border-radius:14px;background:linear-gradient(120deg,#153d48,#102331)}
+.tour h2{font-size:1.4rem}.tour p{margin:8px 0}.tour-actions,.workspace-nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.workspace-nav{margin:24px 0 16px}.workspace-nav button[aria-pressed="true"]{background:var(--cyan);color:#06242d}
+.tour-progress{display:flex;gap:8px;list-style:none;padding:0;flex-wrap:wrap;color:var(--muted);font-size:.875rem}.tour-progress li{padding:5px 9px;border:1px solid var(--edge);border-radius:6px}.tour-progress [aria-current="step"]{color:var(--ink);border-color:var(--cyan)}
+.tour-result{padding:12px;border-left:3px solid var(--gold);margin-top:12px}.business-brief{max-width:1050px;font-size:1rem}.business-brief strong{color:var(--ink)}
+.workbench-extra{margin:14px 0;border:1px solid var(--edge);border-radius:10px;padding:12px}.workbench-extra summary{cursor:pointer;font-weight:700;min-height:32px}.workbench-extra summary:focus-visible{outline:3px solid var(--gold)}
+@media(max-width:570px){.tour{padding:15px}.tour-actions button,.workspace-nav button{flex:1}.hero .intro{font-size:1rem}.kpi span{font-size:.875rem}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head><body><div class="shell">
 <header><a class="brand" href="index.html">ES <span>/ OPERATIONS LAB</span></a><span class="tag">Populated demo · synthetic data only</span></header>
-<main><div class="hero"><div class="hero-copy"><div class="context-line">Operations lab / Los Angeles / Dispatch simulation</div><h1>AV Fleet <span style="color:var(--cyan)">Command Center</span></h1><p class="intro">Explore a populated fictional LA fleet: active incidents, completed recoveries, response performance, and coverage decisions. Synthetic scenario: all vehicles, incidents, partners, times, and costs are illustrative.</p></div><nav class="hero-actions" aria-label="Dashboard shortcuts"><a href="#fleetHeading">Launch dispatch ↓</a><a href="#planning">Scenario planner ↓</a></nav></div>
+<main><div class="hero"><div class="hero-copy"><div class="context-line">Operations lab / Los Angeles / Dispatch simulation</div><h1>AV Fleet <span style="color:var(--cyan)">Command Center</span></h1><p class="intro">Explore a populated fictional LA fleet: active incidents, completed recoveries, response performance, and coverage decisions. Synthetic scenario: all vehicles, incidents, partners, times, and costs are illustrative.</p></div><nav class="hero-actions" aria-label="Dashboard shortcuts"><a href="#fleetHeading">Explore dispatch</a><a href="#planning">Compare staging options</a></nav></div>
+<section class="tour" aria-labelledby="tourHeading">
+<div class="context-line">Start here · 60-second guided demonstration</div><h2 id="tourHeading">One incident. One operating decision.</h2>
+<p class="business-brief"><strong>The business question:</strong> Which available, equipped recovery team should respond, and what does that choice mean for response time, fleet availability and cost?</p>
+<p id="tourNarrative" role="status" aria-live="polite">Follow a fictional Westchester vehicle from immobilization through recovery. Each step updates the working dashboard below. No real vehicles or providers are involved.</p>
+<ol class="tour-progress" aria-label="Demonstration milestones"><li data-tour-stage="0">Triage</li><li data-tour-stage="1">Assign</li><li data-tour-stage="2">En route</li><li data-tour-stage="3">On scene</li><li data-tour-stage="4">Recovered</li></ol>
+<div class="tour-actions"><button type="button" class="primary" id="tourStart">Start guided demo</button><button type="button" id="tourNext" hidden>Assign response team</button><button type="button" id="tourExit" hidden>Return to exploration</button></div>
+<p class="analytics-note" id="tourResetNote">Starting uses a fresh sample scenario. Return to exploration restores your previous local session. Steps advance simulated time; there is no live dispatch.</p>
+<div id="tourResult" class="tour-result" hidden></div></section>
+<p class="business-brief"><strong>Decision takeaway:</strong> Match equipment and available capacity before comparing response time and cost. In the staging planner, compare the same synthetic demand across crew locations. Validate real travel times, partner availability and demand before using these ideas operationally.</p>
+<nav class="workspace-nav" aria-label="Command center views"><button type="button" data-workspace="dispatch" aria-pressed="true">Dispatch</button><button type="button" data-workspace="performance" aria-pressed="false">Performance &amp; teams</button><button type="button" data-workspace="planning" aria-pressed="false">Staging planner</button><button type="button" data-workspace="briefing" aria-pressed="false">Business brief</button></nav>
 <div class="kpis" aria-label="Simulated operations metrics">
 <div class="kpi"><strong id="kAvail">—</strong><span>Fleet available</span></div><div class="kpi"><strong id="kActive">—</strong><span>Active incidents</span></div><div class="kpi"><strong id="kDone">—</strong><span>Completed recoveries</span></div><div class="kpi"><strong id="kMean">—</strong><span>Mean response · minutes</span></div><div class="kpi"><strong id="kP90">—</strong><span>p90 response · minutes</span></div><div class="kpi"><strong id="kCost">—</strong><span>Simulated recovery spend</span></div></div>
 <div class="grid"><section class="panel" aria-labelledby="fleetHeading"><div class="panelhead"><h2 id="fleetHeading">Fleet status · Los Angeles</h2><span class="clock" id="clock">T + 000 min</span></div>
@@ -174,6 +195,7 @@ window.addEventListener('load',function(){setTimeout(function(){var n=document.g
 <script src="scripts/project3-geo.js?v=20261104-geo1"></script>
 <script src="scripts/project3-map-density.js?v=20261104-density1"></script>
 <script src="scripts/project3-engine.js?v=20261102-plans1"></script>
+<script src="scripts/project3-tour.js?v=20261129-tour1"></script>
 <script src="scripts/project3-analytics.js?v=20261102-boot2"></script>
 <script src="scripts/project3-planning.js?v=20261102-sixbase"></script>
 <script src="scripts/project3-planning-ui.js?v=20261102-sixbase"></script>
@@ -182,6 +204,48 @@ window.addEventListener('load',function(){setTimeout(function(){var n=document.g
 const E=window.AVCommand;if(!E){document.getElementById('announcer').textContent='Simulator failed to load.';return;}
 function buildDemo(){return E.demoState();}
 let state;try{state=buildDemo();}catch(error){document.getElementById('startupHealth').textContent='Demo initialization failed: '+error.message;throw error;}let chosen=state.incidents.find(i=>i.status==='queued')?.id||null;const $=id=>document.getElementById(id);
+// Hide secondary workspaces without removing controls or their state.
+const dispatchGrid=$('fleetHeading').closest('.grid');
+const workspacePanels=[...dispatchGrid.parentElement.children].filter(node=>node===dispatchGrid||node.matches('section.panel'));
+function panelView(node){if(node===dispatchGrid)return 'dispatch';if(node.id==='planning')return 'planning';if(node.id==='executiveBrief')return 'briefing';return 'performance';}
+function showWorkspace(view){
+ for(const node of workspacePanels)node.hidden=panelView(node)!==view;
+ for(const button of document.querySelectorAll('[data-workspace]'))button.setAttribute('aria-pressed',String(button.dataset.workspace===view));
+ if(view==='dispatch'&&streetVisible&&streetInstance)streetInstance.invalidate();
+}
+for(const button of document.querySelectorAll('[data-workspace]'))button.addEventListener('click',()=>showWorkspace(button.dataset.workspace));
+for(const link of document.querySelectorAll('.hero-actions a'))link.addEventListener('click',()=>showWorkspace(link.getAttribute('href')==='#planning'?'planning':'dispatch'));
+// Preserve direct section links shared with employers.
+function revealHash(){const target=document.getElementById(location.hash.slice(1));if(!target)return;const panel=workspacePanels.find(node=>node.contains(target));if(panel)showWorkspace(panelView(panel));}
+window.addEventListener('hashchange',revealHash);
+// Keep manual dispatch controls close to the incident; disclose detailed records on demand.
+for(const id of ['ownershipHeading','responseBreakdownHeading','safetyTimelineHeading']){
+ const heading=$(id),section=heading.closest('section'),details=document.createElement('details'),summary=document.createElement('summary');
+ details.className='workbench-extra';summary.textContent=heading.textContent;section.before(details);details.append(summary,section);
+}
+let tour=null,exploreState=null,exploreChosen=null;
+function updateTour(){
+ const i=state.incidents.find(x=>x.id===tour.id),p=state.providers.find(x=>x.id===i.providerId);
+ const steps=[
+  'Triage: '+i.id+' · AV-101 is immobilized in Westchester. The vehicle is unavailable until recovery is completed. Next, select the earliest modeled arrival among available, equipped teams.',
+  'Assigned: '+(p?.name||'Response team')+'. The engine ranked compatible teams by modeled arrival, then estimated cost. This is the same selection rule used in manual dispatch.',
+  'En route: the fictional team is traveling. The simulation advances its clock with the normal workflow; it does not use live traffic.',
+  'On scene: first assistance is recorded. Response SLA measures time to arrival; the vehicle remains unavailable while recovery work is completed.',
+  'Recovered: the vehicle is available again. Review the measured scenario result below, then compare staging investments or explore manually.'
+ ];
+ $('tourNarrative').textContent=steps[tour.step];
+ for(const el of document.querySelectorAll('[data-tour-stage]')){if(Number(el.dataset.tourStage)===tour.step)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');}
+ $('tourNext').hidden=tour.step===4;$('tourNext').textContent=['Assign response team','Send team en route','Record on-scene arrival','Complete recovery'][tour.step]||'Complete';
+ if(tour.step===4){const k=E.kpis(state);$('tourResult').hidden=false;$('tourResult').textContent='Guided incident result: '+(i.onSceneAt-i.created)+' simulated minutes to first assistance; '+(i.completedAt-i.created)+' minutes to recovery; $'+i.cost+' modeled charge. Fleet available: '+k.available+'/'+k.total+'. Completed recoveries increased by '+(k.completed-tour.baseline.completed)+'. These are simulated outcomes, not measured business improvements.';}
+}
+$('tourStart').addEventListener('click',()=>{
+ if(!tour){exploreState=state;exploreChosen=chosen;}
+ tour=AVTour.start(E);state=tour.state;chosen=tour.id;showWorkspace('dispatch');render();
+ $('tourStart').textContent='Restart guided demo';$('tourNext').hidden=false;$('tourExit').hidden=false;$('tourResult').hidden=true;updateTour();
+});
+$('tourNext').addEventListener('click',()=>{if(!tour)return;try{AVTour.next(E,tour);chosen=tour.id;render();updateTour();}catch(e){$('tourNarrative').textContent='The walkthrough was changed by manual controls. Restart the guided demo to continue. '+e.message;}});
+function exitTour(){if(!tour)return;state=exploreState;chosen=exploreChosen;tour=null;render();$('tourNext').hidden=true;$('tourExit').hidden=true;$('tourStart').textContent='Start guided demo';$('tourResult').hidden=true;$('tourNarrative').textContent='Your previous exploration has been restored. Try manual dispatch or compare crew staging options.';for(const el of document.querySelectorAll('[data-tour-stage]'))el.removeAttribute('aria-current');}
+$('tourExit').addEventListener('click',exitTour);
 function say(t){$('announcer').textContent=t;}
 function selectedVehicle(){return state.vehicles.find(v=>v.id===state.selected);}
 function selectedIncident(){return state.incidents.find(i=>i.id===chosen);}
@@ -360,9 +424,10 @@ $('saveProviderSurvey').addEventListener('click',()=>{try{E.recordProviderSurvey
 $('advanceIncident').addEventListener('click',()=>{try{const i=E.advance(state,chosen);render();say(i.id+' moved to '+i.status);}catch(e){say(e.message);}});
 $('escalateIncident').addEventListener('click',()=>{try{E.escalate(state,chosen);render();say('Incident escalated');}catch(e){say(e.message);}});
 $('tickClock').addEventListener('click',()=>{E.tick(state);render();say('Simulation clock advanced five minutes');});
-$('resetSim').addEventListener('click',()=>{state=buildDemo();chosen=state.incidents.find(i=>i.status==='queued')?.id||null;render();say('Demo scenario restored');});
+$('resetSim').addEventListener('click',()=>{exitTour();state=buildDemo();chosen=state.incidents.find(i=>i.status==='queued')?.id||null;render();say('Demo scenario restored');});
 $('createQualityPlan').addEventListener('click',()=>{try{E.openQualityPlan(state,$('planProvider').value,$('planOwner').value,$('planAction').value);render();say('Provider quality plan opened');}catch(e){say(e.message);}});
 $('updateQualityPlan').addEventListener('click',()=>{try{const raw=$('planFollowUp').value;E.updateQualityPlan(state,$('planActive').value,$('planStatus').value,$('planNote').value,raw===''?null:Number(raw));render();say('Provider quality plan updated');}catch(e){say(e.message);}});
+showWorkspace('dispatch');revealHash();
 try{render();$('startupHealth').textContent='Simulator build 2026-11-02-c1 · demo running';}catch(e){$('startupHealth').textContent='Simulator rendering error: '+e.message;throw e;}
 })();
 </script></body></html>
