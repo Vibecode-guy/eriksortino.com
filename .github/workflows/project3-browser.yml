@@ -1,0 +1,21 @@
+name: Project 3 browser acceptance
+on:
+  push:
+    paths:
+      - project3-av-command-center.html
+      - 'scripts/project3-*.js'
+      - scripts/test-project3-browser.cjs
+      - .github/workflows/project3-browser.yml
+  workflow_dispatch:
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false @playwright/test@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node --test scripts/test-project3-browser.cjs
