@@ -2,6 +2,7 @@ name: Project 3 AV command center checks
 on:
   push:
     paths:
+      - scripts/project3-browser.spec.cjs
       - scripts/project3-tour.js
       - scripts/test-project3-tour.cjs
       - project3-av-command-center.html
@@ -96,3 +97,13 @@ jobs:
           for(const block of inline)new Function(block);
           console.log('Project 3 static integration validated');
           NODE
+
+      - name: Install browser smoke-test dependencies
+        run: |
+          npm install --no-save --no-package-lock @playwright/test
+          npx playwright install --with-deps chromium
+      - name: Run desktop and mobile startup smoke tests
+        run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 > /tmp/project3-server.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8080/project3-av-command-center.html >/dev/null && break; sleep 1; done
+          npx playwright test scripts/project3-browser.spec.cjs --workers=1 --reporter=line
