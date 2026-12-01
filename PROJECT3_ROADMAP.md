@@ -430,3 +430,8 @@ These are proposed synthetic portfolio features inspired by fleet-management and
 ### 2026-11-30 morning — browser acceptance increment
 - Added separate Chromium CI workflow and real browser guided recovery test at desktop/mobile viewport sizes, including keyboard start, 100 vehicle selector, completion and session restoration. External requests blocked for reproducibility; street map/routing and full safety lifecycle still need separate browser checks.
 - CI execution and production browser verification pending; no claim of passing new test until run evidence. Projects 1/2 unchanged.
+
+### 2026-11-30 evening — browser CI compatibility repair
+- Verified morning commit `15fadf0b`: engine/static CI `46434085803` and Pages `46434085461` passed. Browser run `46434085656` failed before tests: Playwright 1.51.1 cannot install Chromium on Ubuntu 26.04 (job `141901292017`).
+- Pinned dedicated browser workflow to Ubuntu 24.04 in `e5ba06d7`, retaining the existing Playwright version and all assertions. Re-run result must be verified; no browser pass claimed. Projects 1/2 and application code unchanged.
+- P0 next: verify browser run, fix any actual acceptance failures, extend safety/transfer/reassignment coverage and verify mobile/keyboard and production independently. P1 dispatch-policy comparison remains queued behind reliability.
