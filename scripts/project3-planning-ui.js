@@ -6,10 +6,34 @@ if(!E||!P||!$('planFleet'))return;
 const fmt=n=>n===null?'—':n.toLocaleString(undefined,{maximumFractionDigits:1});
 const cash=n=>(n<0?'−$':'$')+Math.abs(n).toLocaleString(undefined,{maximumFractionDigits:2});
 const delta=(n,unit)=>n===null?'—':(n>0?'+':n<0?'−':'')+fmt(Math.abs(n))+unit;
+function renderDispatch(c){
+ const body=$('dispatchPolicyTable'),method=$('dispatchPolicyMethod');
+ if(!body||!method)return;
+ body.replaceChildren();
+ const x=P.compareDispatch(c);
+ const minutes=n=>n===null?'—':fmt(n)+' min';
+ const money=n=>n===null?'—':cash(n);
+ const rows=[
+ ['Generated incidents',r=>fmt(r.events)],['Compatible crew pool',r=>fmt(r.providerJobs.length)],
+ ['Mean response',r=>minutes(r.meanResponse)],['P90 response',r=>minutes(r.p90Response)],
+ ['SLA met',r=>r.slaMet+' / '+r.events+(r.slaPercent===null?'':' ('+fmt(r.slaPercent)+'%)')],
+ ['Mean crew queue',r=>minutes(r.meanQueue)],['Queued incidents',r=>fmt(r.queuedEvents)],
+ ['Average variable COGS',r=>money(r.averageCOGS)],['Total variable cost',r=>money(r.variableCost)],
+ ['Mean incident downtime',r=>minutes(r.meanIncidentDowntime)],['Total incident downtime',r=>minutes(r.totalIncidentDowntime)],
+ ['Crew assignments',r=>r.providerJobs.map(p=>p.id+': '+p.count).join(' · ')]
+ ];
+ for(const [label,value] of rows){
+  const tr=document.createElement('tr'),th=document.createElement('th');th.scope='row';th.textContent=label;tr.append(th);
+  for(const r of [x.manual,x.optimized]){const td=document.createElement('td');td.textContent=value(r);tr.append(td);}
+  body.append(tr);
+ }
+ method.textContent=Object.values(x.assumptions).filter(v=>typeof v==='string').join(' ')+' Both policies use the same seeded incidents and six fictional crews. Budget applies to staging only; neither policy is guaranteed to minimize cost.';
+}
 function render(){
  try{
   const c={fleetSize:Number($('planFleet').value),incidentsPer100PerDay:Number($('planRate').value),budget:Number($('planBudget').value)};
   const x=P.compare(c),base=x.baseline,chosen=x.recommendation;
+  renderDispatch(c);
   $('scenarioPlanStatus').textContent=x.assumptions.events+' synthetic incidents across '+x.assumptions.horizonDays+' days; '+c.fleetSize+' modeled AVs; '+c.incidentsPer100PerDay+' incidents per 100 AVs/day. Every option uses the same seeded events.';
   // The planner and tabletop are separate models: visualize the planning result without moving AV markers.
   const layer=$('coverageLayer'),decision=$('coverageDecision');
@@ -81,6 +105,8 @@ function render(){
   $('scenarioPlanStatus').textContent='Planning calculation unavailable: '+e.message;
   $('planRecommendation').textContent='No scenario recommendation available.';
   $('planTable').replaceChildren();$('planExamples').replaceChildren();
+  if($('dispatchPolicyTable'))$('dispatchPolicyTable').replaceChildren();
+  if($('dispatchPolicyMethod'))$('dispatchPolicyMethod').textContent='Dispatch comparison unavailable.';
  }
 }
 for(const id of ['planFleet','planRate','planBudget'])$(id).addEventListener('change',()=>{syncPresets();render();});
