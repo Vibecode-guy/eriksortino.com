@@ -61,3 +61,21 @@ test('invalid inputs and unknown staging site are rejected',()=>{
  assert.equal(P.percentile([],0.9),null);
  assert.equal(P.percentile([1,2,3,4],.9),4);
 });
+
+test('dispatch policies use identical demand and six crews, reconcile costs and downtime',()=>{
+ const c={fleetSize:240,incidentsPer100PerDay:30,days:3},x=P.compareDispatch(c);
+ assert.deepEqual(x,P.compareDispatch(c));
+ assert.equal(x.manual.events,216);assert.equal(x.optimized.events,216);
+ for(const r of [x.manual,x.optimized]){
+  assert.equal(r.providerJobs.length,6);assert.equal(r.providerJobs.reduce((a,p)=>a+p.count,0),r.events);
+  assert.equal(r.averageCOGS,Math.round(r.variableCost*100/r.events)/100);
+  assert.equal(r.meanIncidentDowntime,Math.round(r.totalIncidentDowntime*10/r.events)/10);
+  assert.ok(r.meanIncidentDowntime>=r.meanResponse);
+  assert.equal(r.slaPercent,Math.round(1000*r.slaMet/r.events)/10);
+ }
+ assert.deepEqual(x.optimized,P.simulate(c,'baseline',P.eventsFor(c)));
+ assert.notDeepEqual(x.manual.providerJobs,x.optimized.providerJobs);
+ const empty=P.compareDispatch({fleetSize:12,incidentsPer100PerDay:1,days:1});
+ assert.equal(empty.manual.averageCOGS,null);assert.equal(empty.optimized.meanIncidentDowntime,null);
+ assert.throws(()=>P.simulate(c,'baseline',[],'bad'),/Unknown dispatch policy/);
+});
