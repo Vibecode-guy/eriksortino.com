@@ -435,3 +435,9 @@ These are proposed synthetic portfolio features inspired by fleet-management and
 - Verified morning commit `15fadf0b`: engine/static CI `46434085803` and Pages `46434085461` passed. Browser run `46434085656` failed before tests: Playwright 1.51.1 cannot install Chromium on Ubuntu 26.04 (job `141901292017`).
 - Pinned dedicated browser workflow to Ubuntu 24.04 in `e5ba06d7`, retaining the existing Playwright version and all assertions. Re-run result must be verified; no browser pass claimed. Projects 1/2 and application code unchanged.
 - P0 next: verify browser run, fix any actual acceptance failures, extend safety/transfer/reassignment coverage and verify mobile/keyboard and production independently. P1 dispatch-policy comparison remains queued behind reliability.
+
+### 2026-12-01 evening — dispatch policy engine increment
+- Verified prior Chromium acceptance run 46564882844, latest startup/unit CI 46610415164 and Pages 46610414021 succeeded. Full safety/transfer/reassignment, production browser and 240-vehicle UI performance remain open.
+- Implemented same-seed six-crew comparison in existing planner (18e8ea59), preserving default staging policy. Manual-style earliest available compatible crew then fixed ID versus earliest arrival then cost. Added average variable COGS, mean and total incident downtime (not unique vehicle exposure), explicit all-generated-incident denominators including completions beyond horizon, synthetic routing and no observed human performance claims.
+- Added deterministic comparison, workload/cost/SLA/downtime reconciliation, empty cohort and invalid policy tests (034f4765). New CI and deployment results require verification; no local Node execution claimed.
+- Next: verify new CI, fix failures, expose comparison in existing planner UI with methodology and browser assertions; complete outstanding P0 coverage before expanding simulation clock and lifecycle. Projects 1/2 untouched.
