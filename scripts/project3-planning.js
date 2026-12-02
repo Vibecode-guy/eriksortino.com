@@ -36,13 +36,14 @@ function eventsFor(config){
 }
 function percentile(values,p){if(!values.length)return null;const a=values.slice().sort((x,y)=>x-y);return a[Math.ceil(a.length*p)-1];}
 function mean(values){return values.length?Math.round(values.reduce((a,b)=>a+b,0)*10/values.length)/10:null;}
-function simulate(config,siteId,events){
+function simulate(config,siteId,events,policy='optimized'){
+ if(!['manual','optimized'].includes(policy))throw Error('Unknown dispatch policy');
  const c=validate(config),site=SITES.find(x=>x.id===siteId);if(!site)throw Error('Unknown staging site');
  const fleet=E.initialState(),vehicles=new Map(fleet.vehicles.map(v=>[v.id,v]));
  const providers=fleet.providers.map(p=>({...p}));
  if(site.id!=='baseline')providers.push({id:'P-07',name:'Additional staged crew ('+site.label+')',lat:site.lat,lon:site.lon,capabilities:TYPE_ORDER.slice(),baseCost:205});
  const ready=new Map(providers.map(p=>[p.id,0])),jobs=new Map(providers.map(p=>[p.id,0]));
- const responses=[],waits=[],examples=[];let met=0,variableCost=0,queuedEvents=0,over30Queue=0;
+ const responses=[],waits=[],downtimes=[],examples=[];let met=0,variableCost=0,queuedEvents=0,over30Queue=0;
  for(const event of events){
   const v=vehicles.get(event.vehicleId),t=E.TYPES[event.type];if(!v||!t)throw Error('Invalid synthetic event');
   const candidates=providers.filter(p=>p.capabilities.includes(t.needs)).map(p=>{
@@ -50,14 +51,14 @@ function simulate(config,siteId,events){
    const surcharge=event.type==='flatbed'?125:event.type==='depot'?95:0;
    const cost=Math.round(p.baseCost+surcharge+KM_RATE*distanceKm(v,p));
    return {provider:p,start,travel,onScene,cost,wait:start-event.at,response:onScene-event.at};
-  }).sort((a,b)=>a.response-b.response||a.cost-b.cost||a.provider.id.localeCompare(b.provider.id));
+  }).sort((a,b)=>policy==='manual'?(a.start-b.start||a.provider.id.localeCompare(b.provider.id)):(a.response-b.response||a.cost-b.cost||a.provider.id.localeCompare(b.provider.id)));
   if(!candidates.length)throw Error('No compatible provider');
   const best=candidates[0];ready.set(best.provider.id,best.onScene+t.minutes[2]);jobs.set(best.provider.id,jobs.get(best.provider.id)+1);
-  responses.push(best.response);waits.push(best.wait);if(best.wait>0)queuedEvents++;if(best.wait>30)over30Queue++;if(best.response<=t.sla)met++;variableCost+=best.cost;
-  if(examples.length<3)examples.push({vehicleId:event.vehicleId,type:event.type,provider:best.provider.name,travelMinutes:best.travel,queueMinutes:best.wait,responseMinutes:best.response,estimatedCost:best.cost,reason:'Eligible capability; earliest modeled on-scene arrival among available crews, then lower variable cost, then provider ID.'});
+  downtimes.push(best.response+t.minutes[2]);responses.push(best.response);waits.push(best.wait);if(best.wait>0)queuedEvents++;if(best.wait>30)over30Queue++;if(best.response<=t.sla)met++;variableCost+=best.cost;
+  if(examples.length<3)examples.push({vehicleId:event.vehicleId,type:event.type,provider:best.provider.name,travelMinutes:best.travel,queueMinutes:best.wait,responseMinutes:best.response,estimatedCost:best.cost,reason:policy==='manual'?'Eligible capability; earliest available crew, then fixed provider ID preference.':'Eligible capability; earliest modeled on-scene arrival among available crews, then lower variable cost, then provider ID.'});
  }
  const overhead=site.id==='baseline'?0:FIXED_SITE_COST;
- return {id:site.id,label:site.label,events:events.length,meanResponse:mean(responses),p90Response:percentile(responses,.9),meanQueue:mean(waits),p90Queue:percentile(waits,.9),queuedEvents,over30Queue,queuedPercent:events.length?Math.round(1000*queuedEvents/events.length)/10:0,crewLoad:[...jobs].map(([id,count])=>({id,count})).sort((a,b)=>b.count-a.count||a.id.localeCompare(b.id)),slaMet:met,slaPercent:events.length?Math.round(1000*met/events.length)/10:null,variableCost,overhead,totalCost:variableCost+overhead,providerJobs:[...jobs].map(([id,count])=>({id,count})),examples};
+ return {id:site.id,label:site.label,policy,events:events.length,averageCOGS:events.length?Math.round(variableCost*100/events.length)/100:null,meanIncidentDowntime:mean(downtimes),totalIncidentDowntime:downtimes.reduce((a,b)=>a+b,0),meanResponse:mean(responses),p90Response:percentile(responses,.9),meanQueue:mean(waits),p90Queue:percentile(waits,.9),queuedEvents,over30Queue,queuedPercent:events.length?Math.round(1000*queuedEvents/events.length)/10:0,crewLoad:[...jobs].map(([id,count])=>({id,count})).sort((a,b)=>b.count-a.count||a.id.localeCompare(b.id)),slaMet:met,slaPercent:events.length?Math.round(1000*met/events.length)/10:null,variableCost,overhead,totalCost:variableCost+overhead,providerJobs:[...jobs].map(([id,count])=>({id,count})),examples};
 }
 function compare(config){
  const c=validate(config),events=eventsFor(c),scenarios=SITES.map(s=>simulate(c,s.id,events)),baseline=scenarios[0];
@@ -66,5 +67,9 @@ function compare(config){
  const recommendation=eligible[0]||baseline;
  return {config:c,baseline,recommendation,scenarios,assumptions:{horizonDays:c.days,events:events.length,siteFixedCost:FIXED_SITE_COST,perKmCost:KM_RATE,providerCrewCapacity:'Six baseline fictional crews, one concurrent response each; optional staging adds a seventh crew',eventGeneration:'Seeded synthetic incidents sampled from 100 LA vehicle-area proxies; planner fleet size scales event volume independently of the 100-vehicle interactive map',dispatchRule:'Earliest modeled on-scene arrival among capability-compatible crews, then lowest variable cost, then provider ID',recommendationRule:'Among staging options with incremental total cost at most the selected budget, choose lowest p90 response; tie by mean response, total cost, then site ID'},notes:['All locations, event frequencies, cost rates, SLA thresholds and travel estimates are invented, not calibrated to a real operator.','Same seeded incidents are used across all four staging options within a comparison.','One fictional crew per provider; queue time includes any crew busy with prior incidents.','This is a 30-day incident-response workload model, not passenger-trip utilization or a live fleet feed.','Straight-line travel and constant effective speed omit real traffic, routing, availability and safety requirements.']};
 }
-return {DAYS,SITES,validate,eventsFor,simulate,compare,mean,percentile};
+function compareDispatch(config){
+ const c=validate(config),events=eventsFor(c);
+ return {config:c,manual:simulate(c,'baseline',events,'manual'),optimized:simulate(c,'baseline',events,'optimized'),assumptions:{events:events.length,crews:6,manual:'Earliest available compatible crew, then fixed provider ID preference; not observed human performance.',optimized:'Earliest modeled arrival, then lower cost, then provider ID.',denominator:'All generated incidents, including completions after horizon; no cancellations modeled.',downtime:'Sum of incident response and service minutes, not unique vehicle downtime; overlapping incidents may double count vehicle exposure.',cost:'Variable synthetic recovery cost per generated incident; excludes fixed overhead and credits.',routing:'Synthetic straight-line estimates; no live traffic.'}};
+}
+return {DAYS,SITES,validate,eventsFor,simulate,compare,compareDispatch,mean,percentile};
 });
