@@ -36,6 +36,21 @@ test('guided recovery and session restoration in desktop and mobile Chromium',as
     await expect(page.locator('#kDone')).toHaveText(before);
     await expect(page.locator('#kCost')).toHaveText(cost);
     await expect(page.locator('#tourResult')).toBeHidden();
+    await page.locator('[data-workspace="planning"]').click();
+    const policy=page.locator('#dispatchPolicyTable');
+    await expect(policy.locator('tr')).toHaveCount(12);
+    const expected=await page.evaluate(()=>window.AVPlanning.compareDispatch({fleetSize:Number(document.getElementById('planFleet').value),incidentsPer100PerDay:Number(document.getElementById('planRate').value),budget:Number(document.getElementById('planBudget').value)}));
+    const row=policy.getByRole('row').filter({hasText:'Generated incidents'});
+    await expect(row.locator('td').nth(0)).toHaveText(String(expected.manual.events));
+    await expect(row.locator('td').nth(1)).toHaveText(String(expected.optimized.events));
+    await expect(policy.getByRole('row').filter({hasText:'Compatible crew pool'}).locator('td').nth(0)).toHaveText('6');
+    await expect(page.locator('#dispatchPolicyMethod')).toContainText('not unique vehicle downtime');
+    const original=await policy.textContent();
+    await page.locator('[data-stress="extreme"]').click();
+    await expect(row.locator('td').nth(0)).toHaveText((2160).toLocaleString());
+    await expect(row.locator('td').nth(1)).toHaveText((2160).toLocaleString());
+    await page.locator('#planReset').click();
+    await expect(policy).toHaveText(original);
     assert.deepEqual(errors,[]);
    }finally{await page.close();}
   }
