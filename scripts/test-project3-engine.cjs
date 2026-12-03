@@ -421,3 +421,28 @@ test('240-vehicle stress fixture keeps incident lifecycle, capacity, and KPI den
  assert.equal(reset.incidents.length,0);
  assert.deepEqual(reset.vehicles,E.initialState({seed:4294967295,count:240}).vehicles);
 });
+
+test('scheduled arrivals are chronological, stable at ties and deterministic across clock steps',()=>{
+ const make=()=>{const s=E.initialState();E.scheduleIncident(s,20,'AV-102','flatbed');E.scheduleIncident(s,10,'AV-101','door_ajar');E.scheduleIncident(s,10,'AV-103','depot');return s;};
+ const a=make(),b=make();E.runScheduled(a,30);E.runScheduled(b,10);E.runScheduled(b,20);
+ assert.deepEqual(a,b);assert.equal(a.minute,30);
+ assert.deepEqual(a.incidents.slice().reverse().map(i=>[i.vehicleId,i.created]),[['AV-101',10],['AV-103',10],['AV-102',20]]);
+ assert.equal(E.runScheduled(a,0).length,0);
+});
+test('scheduler records unavailable arrivals without duplicating incidents or bypassing safety',()=>{
+ const s=E.initialState(),i=E.createIncident(s,'AV-101','flat_tire');E.flagCustomerDanger(s,i.id,'unsafe_location');
+ E.scheduleIncident(s,5,'AV-101','depot');E.scheduleIncident(s,5,'AV-102','door_ajar');
+ const events=E.runScheduled(s,5);
+ assert.deepEqual(events.map(e=>e.outcome),['skipped_unavailable','created']);
+ assert.equal(s.incidents.length,2);assert.equal(i.status,'queued');assert.equal(i.customerSafety.safeAt,null);
+ assert.equal(s.incidents[0].providerId,null);assert.equal(E.kpis(s).totalCost,0);
+});
+test('scheduler survives serialization and manual clock advances without backdating',()=>{
+ let s=E.initialState();E.scheduleIncident(s,5,'AV-101','door_ajar');E.tick(s,10);
+ s=JSON.parse(JSON.stringify(s));const [e]=E.runScheduled(s,0);
+ assert.equal(e.at,5);assert.equal(e.processedAt,10);assert.equal(s.incidents[0].created,10);
+ assert.throws(()=>E.scheduleIncident(s,9,'AV-102','depot'),/Invalid/);
+ assert.throws(()=>E.scheduleIncident(s,10,'AV-102','toString'),/Unknown/);
+ assert.throws(()=>E.runScheduled(s,-1),/Invalid/);
+ assert.equal(E.runScheduled(s,0).length,0);
+});
