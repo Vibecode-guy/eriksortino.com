@@ -300,6 +300,15 @@ function scheduleIncident(s,at,vehicleId,type){
  const event={sequence:q.length+1,at,vehicleId,type,outcome:'pending',processedAt:null,incidentId:null};
  q.push(event);return event;
 }
+// Seeded demand batches use the existing fleet and arrival queue; no automatic dispatch.
+function scheduleDemand(s,{seed=20261204,count=12,horizon=60}={}){
+ if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295||!Number.isInteger(count)||count<1||count>240||!Number.isInteger(horizon)||horizon<1||horizon>1440||!Number.isSafeInteger(s.minute+horizon)||!s.vehicles.length)throw Error('Invalid demand configuration');
+ let x=seed;const rand=()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};
+ const types=Object.keys(TYPES),vehicles=s.vehicles;
+ const batch=Array.from({length:count},(_,index)=>({at:s.minute+1+Math.floor(rand()*horizon),vehicleId:vehicles[Math.floor(rand()*vehicles.length)].id,type:types[Math.floor(rand()*types.length)],index}));
+ batch.sort((a,b)=>a.at-b.at||a.index-b.index);
+ return batch.map(e=>scheduleIncident(s,e.at,e.vehicleId,e.type));
+}
 function runScheduled(s,minutes){
  if(!Number.isInteger(minutes)||minutes<0||minutes>1440||!Number.isSafeInteger(s.minute+minutes))throw Error('Invalid scheduler advance');
  const target=s.minute+minutes,processed=[];
@@ -415,5 +424,5 @@ function shiftHandoff(s){
    safety:i.customerSafety?.danger&&i.customerSafety.safeAt===null?'CUSTOMER SAFETY PRIORITY':'standard'}))};
 }
 
-return {scheduleIncident,runScheduled,DEFAULT_FLEET_CONFIG,seededFleet,providerReviewQueue,openQualityPlan,updateQualityPlan,providerQualityPlans,providerHistory,providerScorecard,recordProviderSurvey,providerExperience,cancelProviderAssignment,recordAdditionalCharge,providerQuality,recordProviderOffer,providerAcceptance,incidentSla,slaMonitoring,DISPATCHERS,assignIncidentOwner,acknowledgeIncident,addIncidentNote,addPendingAction,completePendingAction,vehicleHealth,shiftHandoff,providerBoard,DANGER_REASONS,flagCustomerDanger,escalateCustomerEmergency,TYPES,initialState,demoState,createIncident,eligibleProviders,assign,advance,resolveTire,requestRecovery,availableReplacementAVs,dispatchReplacement,arriveReplacement,completePassengerTransfer,escalate,tick,kpis,safetyMetrics,responseBreakdown,responsePerformance,customerSafetyTimeline,prioritizedIncidents,elapsed,estimateTravel};
+return {scheduleDemand,scheduleIncident,runScheduled,DEFAULT_FLEET_CONFIG,seededFleet,providerReviewQueue,openQualityPlan,updateQualityPlan,providerQualityPlans,providerHistory,providerScorecard,recordProviderSurvey,providerExperience,cancelProviderAssignment,recordAdditionalCharge,providerQuality,recordProviderOffer,providerAcceptance,incidentSla,slaMonitoring,DISPATCHERS,assignIncidentOwner,acknowledgeIncident,addIncidentNote,addPendingAction,completePendingAction,vehicleHealth,shiftHandoff,providerBoard,DANGER_REASONS,flagCustomerDanger,escalateCustomerEmergency,TYPES,initialState,demoState,createIncident,eligibleProviders,assign,advance,resolveTire,requestRecovery,availableReplacementAVs,dispatchReplacement,arriveReplacement,completePassengerTransfer,escalate,tick,kpis,safetyMetrics,responseBreakdown,responsePerformance,customerSafetyTimeline,prioritizedIncidents,elapsed,estimateTravel};
 });
