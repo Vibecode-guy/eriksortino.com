@@ -87,6 +87,24 @@ test('guided recovery and session restoration in desktop and mobile Chromium',as
     await expect(page.locator('#kDone')).toHaveText(String(completedBefore+1));
     await page.locator('#resetSim').click();
     await expect(page.locator('#kDone')).toHaveText(String(completedBefore));
+    await page.locator('#vehicleSelect').selectOption('AV-101');
+    await page.locator('#incidentType').selectOption('door_ajar');
+    await page.locator('#createIncident').click();
+    await page.locator('#scheduleArrival').click();
+    await page.locator('#vehicleSelect').selectOption('AV-102');
+    await page.locator('#scheduleArrival').click();
+    await page.locator('#tickClock').click();
+    await expect(page.locator('#scheduleSummary')).toHaveText('0 pending · 1 created · 1 skipped');
+    await page.locator('#resetSim').click();
+    await page.locator('#scheduleDemand').click();
+    await expect(page.locator('#scheduleSummary')).toHaveText('12 pending · 0 created · 0 skipped');
+    for(let step=0;step<12;step++)await page.locator('#tickClock').click();
+    await expect(page.locator('#scheduleSummary')).toHaveText(/0 pending · \d+ created · \d+ skipped/);
+    const summary=await page.locator('#scheduleSummary').textContent();
+    const counts=summary.match(/\d+/g).map(Number);
+    assert.equal(counts[1]+counts[2],12);
+    await page.locator('#resetSim').click();
+    await expect(page.locator('#scheduleSummary')).toHaveText('0 pending · 0 created · 0 skipped');
     assert.deepEqual(errors,[]);
    }finally{await page.close();}
   }
