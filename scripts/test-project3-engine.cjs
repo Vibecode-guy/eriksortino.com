@@ -446,3 +446,27 @@ test('scheduler survives serialization and manual clock advances without backdat
  assert.throws(()=>E.runScheduled(s,-1),/Invalid/);
  assert.equal(E.runScheduled(s,0).length,0);
 });
+
+test('seeded demand is reproducible, bounded and uses the existing fleet and queue',()=>{
+ const a=E.initialState(),b=E.initialState(),c=E.initialState();
+ E.tick(a,10);E.tick(b,10);E.tick(c,10);
+ const options={seed:42,count:120,horizon:60};
+ const events=E.scheduleDemand(a,options);
+ assert.deepEqual(events,E.scheduleDemand(b,options));
+ assert.notDeepEqual(events,E.scheduleDemand(c,{...options,seed:43}));
+ assert.equal(events.length,120);
+ assert.ok(events.every(e=>e.at>=11&&e.at<=70&&a.vehicles.some(v=>v.id===e.vehicleId)&&Object.hasOwn(E.TYPES,e.type)));
+ assert.equal(a.incidents.length,0);
+ E.runScheduled(a,60);for(let n=0;n<12;n++)E.runScheduled(b,5);
+ assert.deepEqual(a,b);
+ assert.equal(a.scheduledEvents.filter(e=>e.outcome==='created').length,a.incidents.length);
+ assert.ok(a.scheduledEvents.some(e=>e.outcome==='skipped_unavailable'));
+ assert.equal(new Set(a.incidents.map(i=>i.vehicleId)).size,a.incidents.length);
+ assert.ok(a.incidents.every(i=>i.providerId===null));
+});
+test('invalid seeded demand is rejected without modifying the queue',()=>{
+ const s=E.initialState(),before=JSON.stringify(s);
+ for(const options of [{seed:-1},{seed:2.5},{count:0},{count:241},{horizon:0},{horizon:1441}])
+  assert.throws(()=>E.scheduleDemand(s,options),/Invalid demand/);
+ assert.equal(JSON.stringify(s),before);
+});
