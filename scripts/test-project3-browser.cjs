@@ -105,6 +105,26 @@ test('guided recovery and session restoration in desktop and mobile Chromium',as
     assert.equal(counts[1]+counts[2],12);
     await page.locator('#resetSim').click();
     await expect(page.locator('#scheduleSummary')).toHaveText('0 pending · 0 created · 0 skipped');
+    await page.locator('#vehicleSelect').selectOption('AV-101');
+    await page.locator('#scheduleArrival').click();
+    await page.locator('#playSpeed').selectOption('5');
+    await page.locator('#playClock').click();
+    await expect(page.locator('#playClock')).toBeDisabled();
+    await expect(page.locator('#scheduleSummary')).toHaveText(/0 pending · 1 created · 0 skipped/);
+    await page.locator('#pauseClock').click();
+    const pausedClock=await page.locator('#clock').textContent();
+    await page.waitForTimeout(1200);
+    await expect(page.locator('#clock')).toHaveText(pausedClock);
+    await page.locator('#playClock').click();
+    await page.locator('#tourStart').click();
+    await expect(page.locator('#playClock')).toBeDisabled();
+    await expect(page.locator('#pauseClock')).toBeDisabled();
+    await page.locator('#tourExit').click();
+    await expect(page.locator('#playClock')).toBeEnabled();
+    await page.locator('#playClock').click();
+    await page.locator('#resetSim').click();
+    await expect(page.locator('#playStatus')).toHaveText('Paused');
+    await expect(page.locator('#scheduleSummary')).toHaveText('0 pending · 0 created · 0 skipped');
     assert.deepEqual(errors,[]);
    }finally{await page.close();}
   }
