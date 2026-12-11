@@ -424,5 +424,41 @@ function shiftHandoff(s){
    safety:i.customerSafety?.danger&&i.customerSafety.safeAt===null?'CUSTOMER SAFETY PRIORITY':'standard'}))};
 }
 
-return {scheduleDemand,scheduleIncident,runScheduled,DEFAULT_FLEET_CONFIG,seededFleet,providerReviewQueue,openQualityPlan,updateQualityPlan,providerQualityPlans,providerHistory,providerScorecard,recordProviderSurvey,providerExperience,cancelProviderAssignment,recordAdditionalCharge,providerQuality,recordProviderOffer,providerAcceptance,incidentSla,slaMonitoring,DISPATCHERS,assignIncidentOwner,acknowledgeIncident,addIncidentNote,addPendingAction,completePendingAction,vehicleHealth,shiftHandoff,providerBoard,DANGER_REASONS,flagCustomerDanger,escalateCustomerEmergency,TYPES,initialState,demoState,createIncident,eligibleProviders,assign,advance,resolveTire,requestRecovery,availableReplacementAVs,dispatchReplacement,arriveReplacement,completePassengerTransfer,escalate,tick,kpis,safetyMetrics,responseBreakdown,responsePerformance,customerSafetyTimeline,prioritizedIncidents,elapsed,estimateTravel};
+// Versioned snapshot codec. Structural validation only; not a security boundary.
+function validateSession(s){
+ const requireValid=(ok)=>{if(!ok)throw Error('Invalid simulation session');};
+ requireValid(s&&Number.isSafeInteger(s.minute)&&s.minute>=0&&Number.isSafeInteger(s.nextId)&&s.nextId>=1);
+ for(const key of ['vehicles','providers','incidents','providerOffers','providerCancellations','additionalCharges','providerSurveys','qualityPlans'])requireValid(Array.isArray(s[key]));
+ requireValid(s.vehicles.length>=12&&s.vehicles.length<=240&&s.providers.length===PROVIDERS.length);
+ const ids=new Set(s.vehicles.map(v=>v.id)),teams=new Set(s.providers.map(p=>p.id)),incidents=new Set(s.incidents.map(i=>i.id));
+ requireValid(ids.size===s.vehicles.length&&teams.size===s.providers.length&&incidents.size===s.incidents.length&&ids.has(s.selected));
+ for(const v of s.vehicles)requireValid(/^AV-\d+$/.test(v.id)&&Number.isFinite(v.lat)&&Math.abs(v.lat)<=90&&Number.isFinite(v.lon)&&Math.abs(v.lon)<=180&&['available','incident','replacement_en_route','replacement_on_scene'].includes(v.status));
+ for(const p of s.providers){const original=PROVIDERS.find(x=>x.id===p.id);requireValid(original&&JSON.stringify(p)===JSON.stringify(original));}
+ const busy=new Set(),active=new Set();
+ const time=t=>t===null||(Number.isSafeInteger(t)&&t>=0&&t<=s.minute);
+ for(const i of s.incidents){
+  requireValid(/^INC-\d+$/.test(i.id)&&Number(i.id.slice(4))<s.nextId&&ids.has(i.vehicleId)&&Object.hasOwn(TYPES,i.type)&&['queued','dispatched','en_route','on_scene','recovery_dispatched','recovery_en_route','recovery_on_scene','completed'].includes(i.status));
+  requireValid(Number.isSafeInteger(i.created)&&time(i.created)&&Number.isFinite(i.cost)&&i.cost>=0&&Array.isArray(i.notes)&&Array.isArray(i.pendingActions));
+  for(const k of ['assignedAt','enRouteAt','onSceneAt','completedAt','recoveryRequestedAt','recoveryOnSceneAt'])requireValid(time(i[k]));
+  requireValid((i.status==='completed')===(i.completedAt!==null)&&(i.status==='queued')===(i.providerId===null));
+  for(const p of [i.providerId,i.recoveryProviderId])if(p!==null){requireValid(teams.has(p));if(i.status!=='completed'){requireValid(!busy.has(p));busy.add(p);}}
+  if(i.status!=='completed'){requireValid(!active.has(i.vehicleId)&&vehicle(s,i.vehicleId).status==='incident');active.add(i.vehicleId);}
+  const c=i.customerSafety;requireValid(c&&typeof c.danger==='boolean'&&time(c.flaggedAt)&&time(c.emergencyEscalatedAt)&&time(c.safeAt));
+  if(c.danger){requireValid(c.flaggedAt!==null);if(c.safeAt!==null)requireValid(i.evacuation?.status==='transferred'&&i.evacuation.transferredAt===c.safeAt);}
+  if(i.evacuation){const e=i.evacuation;requireValid(ids.has(e.replacementId)&&e.replacementId!==i.vehicleId&&['en_route','awaiting_clearance','transferred'].includes(e.status)&&time(e.requestedAt)&&time(e.arrivedAt)&&time(e.transferredAt));if(e.status!=='transferred')requireValid(vehicle(s,e.replacementId).status===(e.status==='en_route'?'replacement_en_route':'replacement_on_scene'));else requireValid(e.transferredAt!==null&&e.arrivedAt!==null);}
+ }
+ for(const v of s.vehicles)if(v.status==='incident')requireValid(active.has(v.id));
+ for(const key of ['providerOffers','providerCancellations','additionalCharges','providerSurveys'])for(const x of s[key])requireValid(incidents.has(x.incidentId)&&teams.has(x.providerId)&&time(x.minute));
+ if(s.scheduledEvents!==undefined){requireValid(Array.isArray(s.scheduledEvents));s.scheduledEvents.forEach((e,n)=>{requireValid(e.sequence===n+1&&ids.has(e.vehicleId)&&Object.hasOwn(TYPES,e.type)&&Number.isSafeInteger(e.at)&&e.at>=0&&['pending','created','skipped_unavailable'].includes(e.outcome)&&time(e.processedAt));requireValid(e.outcome==='pending'?e.processedAt===null&&e.incidentId===null:e.processedAt!==null&&(e.outcome==='created'?incidents.has(e.incidentId):e.incidentId===null));});}
+ return s;
+}
+function serializeSession(s){return JSON.stringify({version:1,state:validateSession(s)});}
+function restoreSession(raw){
+ if(typeof raw!=='string'||raw.length>5000000)throw Error('Invalid simulation session');
+ const snapshot=JSON.parse(raw);
+ if(snapshot?.version!==1)throw Error('Unsupported simulation session version');
+ return validateSession(snapshot.state);
+}
+
+return {serializeSession,restoreSession,scheduleDemand,scheduleIncident,runScheduled,DEFAULT_FLEET_CONFIG,seededFleet,providerReviewQueue,openQualityPlan,updateQualityPlan,providerQualityPlans,providerHistory,providerScorecard,recordProviderSurvey,providerExperience,cancelProviderAssignment,recordAdditionalCharge,providerQuality,recordProviderOffer,providerAcceptance,incidentSla,slaMonitoring,DISPATCHERS,assignIncidentOwner,acknowledgeIncident,addIncidentNote,addPendingAction,completePendingAction,vehicleHealth,shiftHandoff,providerBoard,DANGER_REASONS,flagCustomerDanger,escalateCustomerEmergency,TYPES,initialState,demoState,createIncident,eligibleProviders,assign,advance,resolveTire,requestRecovery,availableReplacementAVs,dispatchReplacement,arriveReplacement,completePassengerTransfer,escalate,tick,kpis,safetyMetrics,responseBreakdown,responsePerformance,customerSafetyTimeline,prioritizedIncidents,elapsed,estimateTravel};
 });
