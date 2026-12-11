@@ -10,7 +10,57 @@
 <section class="panel section"><h2>Pipeline simulator</h2><div class="controls"><button data-run="normal">Normal discovery</button><button data-run="blocked">Search failure</button><button data-run="missing">Missing deliverable</button><button data-run="reset">Reset</button></div><div class="grid" id="pipelines"></div><h3 style="margin-top:16px">Execution trace · synthetic</h3><div class="log" id="trace" aria-live="polite">Select a scenario to begin.</div></section>
 <section class="panel section"><h2>Application production & quality gate</h2><div class="tablewrap"><table><thead><tr><th>Required output</th><th>Acceptance criteria</th><th>Demo state</th></tr></thead><tbody id="qa"></tbody></table></div><p id="gate" class="warn" aria-live="polite">Awaiting scenario. No real files created.</p></section>
 <div class="layout"><section class="panel"><h2>Continuous improvement register</h2><h3>PA-001 · Missing application artifacts</h3><span class="pill warn">Open · corrective action proposed</span><p>Observed: narrative and partial drafts were reported instead of downloadable application documents.</p><p>Suspected cause: completion criteria did not enforce artifact verification. Browser access is a separate limitation.</p><p>Proposed correction: require file existence, readability, truthful content and accessible links before marking a package complete.</p><p>Acceptance test: produce and verify a complete package; repeat successfully in scheduled execution. Not yet validated.</p><h3>Discovery reliability</h3><p>Intermittent search failures prompted fallback channels and independent agent work. Sustained reliability remains open.</p></section><section class="panel"><h2>Engineering roadmap</h2><p><span class="pill">Configured</span> 3.9 · Independent agent workflows</p><p><span class="pill">Proposed</span> 3.9.1 · Artifact verification gate</p><p><span class="pill">In development</span> 4.0 · Local model orchestration</p><p><span class="pill">Planned</span> 4.1 · SQLite CRM / ATS</p><p><span class="pill">Planned</span> 4.2 · Employer development</p><p><span class="pill">Planned</span> 5.0 · Integrated coordination</p><p><span class="pill">Planned</span> 6.0 · Adaptive operations</p></section></div>
-<section class="panel section"><h2>Engineering evidence</h2><p>Public interface source is available on <a href="https://github.com/Vibecode-guy/eriksortino.com/blob/main/project8-agency.html">GitHub</a>. Python collectors, SQL schema, model APIs and automated integration tests are planned evidence, not represented as completed code here.</p><p class="muted">Privacy by design: fictional scenarios only; no applicant records, private correspondence, credentials or live application submissions.</p></section></main><footer>Erik Sortino · Project 8 · AI operations engineering showcase</footer>
+<section class="panel section" id="crm"><div class="tag">SPENCER / FRIDAY · DEMO DATA</div><h2>CRM &amp; Applicant Tracking System</h2><p class="muted">Fictional records. Changes are session-only; no external submissions or database connection.</p><div class="grid" id="crmMetrics"></div><div class="layout"><div><h3>Opportunity ledger</h3><label>Filter stage<select id="crmFilter"><option>All</option><option>Discovered</option><option>Qualified</option><option>Package ready</option><option>Submitted</option><option>Interview</option><option>Offer</option></select></label><div class="tablewrap"><table><thead><tr><th>Employer / role</th><th>Owner</th><th>Stage (demo)</th></tr></thead><tbody id="crmRows"></tbody></table></div></div><div><h3>Cumulative recruitment funnel</h3><div id="funnel"></div><p id="conversion" class="muted"></p><button id="crmReset">Reset sample records</button></div></div></section>
+<section class="panel section" id="engineering"><div class="tag">ENGINEERING LAB</div><h2>Python &amp; SQLite implementation examples</h2><p>New reference snippets for the planned local backend; not extracted from the Mac or connected to this dashboard.</p><details open><summary>SQL · opportunity ledger and stage history</summary><pre class="log"><code>PRAGMA foreign_keys = ON;
+CREATE TABLE opportunity (
+  id INTEGER PRIMARY KEY,
+  employer TEXT NOT NULL,
+  requisition TEXT NOT NULL,
+  title TEXT NOT NULL,
+  source_url TEXT NOT NULL,
+  stage TEXT NOT NULL DEFAULT 'Discovered'
+    CHECK(stage IN ('Discovered','Qualified','Package ready',
+      'Submitted','Interview','Offer')),
+  UNIQUE(employer, requisition)
+);
+CREATE TABLE stage_event (
+  id INTEGER PRIMARY KEY,
+  opportunity_id INTEGER NOT NULL REFERENCES opportunity(id),
+  stage TEXT NOT NULL,
+  recorded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+SELECT stage, COUNT(*) AS opportunities
+FROM opportunity GROUP BY stage;</code></pre></details><details><summary>Python · deduplicated ingestion</summary><pre class="log"><code>import sqlite3
+
+def ingest(db, employer, requisition, title, url):
+    with db:
+        db.execute(
+            """INSERT INTO opportunity
+            (employer, requisition, title, source_url)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(employer, requisition) DO UPDATE SET
+              title=excluded.title,
+              source_url=excluded.source_url""",
+            (employer, requisition, title, url)
+        )
+
+# Initialize the schema before calling ingest.
+# Source verification is a separate required step.</code></pre></details><details><summary>Python · structural DOCX quality check</summary><pre class="log"><code>from pathlib import Path
+from zipfile import ZipFile, BadZipFile
+
+def docx_structure_ok(path):
+    p = Path(path)
+    if not p.is_file() or p.suffix.lower() != ".docx":
+        return False
+    try:
+        with ZipFile(p) as z:
+            return (z.testzip() is None
+                and "word/document.xml" in z.namelist())
+    except (OSError, BadZipFile):
+        return False
+
+# Structural check only. Also verify rendered readability,
+# factual accuracy, completeness and recipient access.</code></pre></details><h3>Validation plan</h3><div class="tablewrap"><table><thead><tr><th>Test</th><th>Expected outcome</th><th>Status</th></tr></thead><tbody><tr><td>Duplicate ingestion</td><td>One employer/requisition record</td><td>Pending backend test</td></tr><tr><td>Missing DOCX</td><td>Block completion</td><td>Pending backend test</td></tr><tr><td>Stage transition</td><td>Update ledger and funnel</td><td>Browser demo implemented</td></tr><tr><td>Memory pressure</td><td>Defer heavy model</td><td>Pending integration</td></tr></tbody></table></div></section><section class="panel section"><h2>Engineering evidence</h2><p>Public interface source is available on <a href="https://github.com/Vibecode-guy/eriksortino.com/blob/main/project8-agency.html">GitHub</a>. Reference Python and SQL snippets are shown above. Production collectors, model APIs and automated integration tests remain planned.</p><p class="muted">Privacy by design: fictional scenarios only; no applicant records, private correspondence, credentials or live application submissions.</p></section></main><footer>Erik Sortino · Project 8 · AI operations engineering showcase</footer>
 <script>
 const agents=[['Scout','Discovery'],['Harvey','ATS documents'],['Chase','Rapid placement'],['Parker','Rapid applications'],['Hunter','Market intelligence'],['Spencer','Performance analytics'],['Morgan','Referral paths'],['Sterling','Recruiter placement'],['Alex','Outreach'],['Quinn','Interview development'],['Atlas','Portfolio evidence'],['Friday','Quality governance']];
 const pipelines=['Advertised jobs','Emerging demand','Recruiter placement','Direct introductions','Referrals','Consulting / contracts'];
@@ -23,4 +73,10 @@ const traces={normal:'[DEMO] Scout: fictional vacancy qualified\nHarvey: simulat
 document.querySelectorAll('[data-run]').forEach(b=>b.onclick=()=>{const s=b.dataset.run;el('trace').textContent=traces[s];qa(s);el('gate').textContent=s==='normal'?'Simulated pass only — no actual documents created.':s==='missing'?'BLOCKED — missing artifacts must be produced and verified.':'No real files verified.'});qa('reset');
 el('load').onclick=()=>el('modelstatus').textContent='Simulated selection: '+el('model').value+'. No real model loaded.';
 el('send').onclick=()=>{const q=el('message').value.trim();if(!q)return;el('chat').textContent='You: '+q+'\n\nScripted assistant: '+(/missing|document|file|quality/i.test(q)?'Friday blocks completion until the required artifacts are created and verified.':/model|memory|ram/i.test(q)?'The planned router checks available memory before selecting a local model.':'The workflow coordinates independent agents, verifies evidence and queues human approval.');};
+
+const stages=['Discovered','Qualified','Package ready','Submitted','Interview','Offer'];
+const seed=[['Northstar Mobility','Fleet operations','Scout',0],['Harbor Service Co.','Service supervisor','Harvey',2],['Cedar Logistics','Operations lead','Chase',1],['Summit Transit','Program manager','Alex',3],['Blue Ridge Systems','Partner success','Sterling',4],['Orchard Fleet','Service delivery','Quinn',5],['Meridian Works','Network operations','Scout',0],['Atlas Harbor','Customer operations','Parker',1]];
+let records=seed.map(x=>x.slice());
+function renderCRM(){const filter=el('crmFilter').value;el('crmRows').replaceChildren();records.forEach((r,i)=>{if(filter!=='All'&&stages[r[3]]!==filter)return;const tr=document.createElement('tr');[r[0]+' / '+r[1],r[2]].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});const td=document.createElement('td'),s=document.createElement('select');s.setAttribute('aria-label','Demo stage for '+r[0]);stages.forEach((v,j)=>{const o=document.createElement('option');o.value=j;o.textContent=v;o.selected=j===r[3];s.append(o)});s.onchange=()=>{records[i][3]=Number(s.value);renderCRM()};td.append(s);tr.append(td);el('crmRows').append(tr)});const counts=stages.map((_,i)=>records.filter(r=>r[3]>=i).length);el('crmMetrics').replaceChildren();[['Tracked',counts[0]],['Qualified or later',counts[1]],['Submitted or later',counts[3]],['Interviews or later',counts[4]]].forEach(x=>card(el('crmMetrics'),String(x[1]),x[0]+' · demo'));el('funnel').replaceChildren();stages.forEach((s,i)=>{const p=document.createElement('p');p.textContent=s+' · '+counts[i];const track=document.createElement('div');track.style.cssText='background:#26384a;border-radius:5px;height:12px';const bar=document.createElement('div');bar.style.cssText='background:#72d9bb;height:12px;border-radius:5px;width:'+100*counts[i]/records.length+'%';track.append(bar);el('funnel').append(p,track)});el('conversion').textContent='Interview conversion (interview or later / submitted or later): '+(counts[3]?Math.round(100*counts[4]/counts[3])+'%':'N/A')+' · illustrative only.'}
+el('crmFilter').onchange=renderCRM;el('crmReset').onclick=()=>{records=seed.map(x=>x.slice());el('crmFilter').value='All';renderCRM()};renderCRM();
 </script></body></html>
