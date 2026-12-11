@@ -470,3 +470,18 @@ test('invalid seeded demand is rejected without modifying the queue',()=>{
   assert.throws(()=>E.scheduleDemand(s,options),/Invalid demand/);
  assert.equal(JSON.stringify(s),before);
 });
+
+test('versioned session round trip preserves active assignments and scheduled arrivals',()=>{
+ const s=E.demoState();E.scheduleIncident(s,s.minute+5,'AV-101','door_ajar');
+ const restored=E.restoreSession(E.serializeSession(s));assert.deepEqual(restored,s);
+ E.runScheduled(restored,5);assert.equal(restored.scheduledEvents[0].outcome,'created');assert.equal(s.scheduledEvents[0].outcome,'pending');
+});
+test('session codec rejects unsupported versions, broken references and duplicate active crews',()=>{
+ const s=E.initialState();const a=E.createIncident(s,'AV-101','door_ajar');E.assign(s,a.id,'P-01');
+ const b=E.createIncident(s,'AV-102','door_ajar');E.assign(s,b.id,'P-05');
+ const raw=E.serializeSession(s);const edit=fn=>{const x=JSON.parse(raw);fn(x);return JSON.stringify(x);};
+ assert.throws(()=>E.restoreSession(edit(x=>x.version=2)),/version/);
+ assert.throws(()=>E.restoreSession(edit(x=>x.state.selected='missing')),/Invalid/);
+ assert.throws(()=>E.restoreSession(edit(x=>x.state.incidents[0].providerId='P-01')),/Invalid/);
+ assert.throws(()=>E.restoreSession('{'));
+});
