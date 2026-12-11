@@ -494,3 +494,9 @@ Add after core simulation and community-inspired prerequisites; inventory existi
 - Waymo: autonomous fleet response and passenger safety; Palantir: digital twin and evidence-linked decision support; Samsara: fleet telemetry and readiness; HONK: dispatch and recovery economics; ServiceNow: incident queues and escalation workflows. These are conceptual inspirations, not replicas or verified descriptions of proprietary systems.
 - Secondary inspiration: Zoox, Agero, Fleetio, Geotab, Uber, SAP, Salesforce and Toyota for specialized modules already in the approved backlog. No confidential data or new external integrations authorized.
 - Preserve existing priorities: validated versioned session persistence (restore paused, preserve safety gates, isolate guided demo), concurrent recovery, SLA escalation, verified routing with fallback, independent production browser and 240-vehicle acceptance. Require actual implementation and regression evidence before marking milestones complete. No scope expansion beyond approved features.
+
+### 2026-12-10 — session snapshot foundation
+- Verified prior playback browser acceptance 47470804716 and latest pre-change CI 48274364235 and Pages 48274362692 succeeded.
+- Added version 1 JSON snapshot codec to existing engine (8d4ac8e3), checking core references, active crew uniqueness, clock, safety/transfer consistency and scheduler records. Structural validation only, not a security boundary or full schema audit.
+- Added round-trip and invalid-session regression cases to existing engine suite (9a464efe). New CI execution and deployment pending verification; no local test pass claimed.
+- Next: verify CI, expand safety and malformed-record validation tests, then integrate explicit save/restore with paused playback, guided-demo isolation and storage failure handling. No browser persistence UI yet. Projects 1/2 unchanged.
