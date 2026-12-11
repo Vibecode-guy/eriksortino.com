@@ -500,3 +500,9 @@ Add after core simulation and community-inspired prerequisites; inventory existi
 - Added version 1 JSON snapshot codec to existing engine (8d4ac8e3), checking core references, active crew uniqueness, clock, safety/transfer consistency and scheduler records. Structural validation only, not a security boundary or full schema audit.
 - Added round-trip and invalid-session regression cases to existing engine suite (9a464efe). New CI execution and deployment pending verification; no local test pass claimed.
 - Next: verify CI, expand safety and malformed-record validation tests, then integrate explicit save/restore with paused playback, guided-demo isolation and storage failure handling. No browser persistence UI yet. Projects 1/2 unchanged.
+
+### 2026-12-11 — explicit browser session persistence
+- Verified snapshot regression run 48702184824, latest engine/static CI 48702199291, browser acceptance 48702174222 and Pages 48702197631 succeeded for prior increment.
+- Added explicit local save/restore/delete controls to existing dashboard (cf685b82). Restore validates before replacing state, pauses playback, and chooses an active incident; guided demo disables persistence controls. One snapshot per browser origin, no automatic save, reset retains snapshot; storage errors reported. Planner settings and selected incident UI are not persisted.
+- Extended existing desktop/mobile Chromium test for reload, pending arrivals, paused restore, guided demo isolation, invalid JSON and deletion (c931156b). New CI/browser/Pages results pending verification; no local execution claimed.
+- Next: verify new runs and repair failures; strengthen malformed-record and safety validation, test storage denial and active safety restoration, then concurrent recovery and automatic SLA escalation. Independent production browser, verified routing and 240-vehicle interactive acceptance remain open. Projects 1/2 unchanged.
