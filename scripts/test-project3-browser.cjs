@@ -125,6 +125,29 @@ test('guided recovery and session restoration in desktop and mobile Chromium',as
     await page.locator('#resetSim').click();
     await expect(page.locator('#playStatus')).toHaveText('Paused');
     await expect(page.locator('#scheduleSummary')).toHaveText('0 pending · 0 created · 0 skipped');
+    await page.locator('#vehicleSelect').selectOption('AV-101');
+    await page.locator('#scheduleArrival').click();
+    await page.locator('#saveSession').click();
+    await expect(page.locator('#sessionStatus')).toHaveText('Session saved locally.');
+    const savedClock=await page.locator('#clock').textContent();
+    await page.reload();
+    await page.locator('#restoreSession').click();
+    await expect(page.locator('#sessionStatus')).toContainText('playback paused');
+    await expect(page.locator('#clock')).toHaveText(savedClock);
+    await expect(page.locator('#scheduleSummary')).toHaveText('1 pending · 0 created · 0 skipped');
+    await page.locator('#tourStart').click();
+    await expect(page.locator('#saveSession')).toBeDisabled();
+    await expect(page.locator('#restoreSession')).toBeDisabled();
+    await expect(page.locator('#clearSession')).toBeDisabled();
+    await page.locator('#tourExit').click();
+    await page.evaluate(()=>localStorage.setItem('project3.av.session.v1','invalid JSON'));
+    await page.locator('#restoreSession').click();
+    await expect(page.locator('#sessionStatus')).toContainText('Restore failed');
+    await expect(page.locator('#clock')).toHaveText(savedClock);
+    await expect(page.locator('#scheduleSummary')).toHaveText('1 pending · 0 created · 0 skipped');
+    await page.locator('#clearSession').click();
+    await page.locator('#restoreSession').click();
+    await expect(page.locator('#sessionStatus')).toHaveText('No saved session.');
     assert.deepEqual(errors,[]);
    }finally{await page.close();}
   }
