@@ -485,3 +485,26 @@ test('session codec rejects unsupported versions, broken references and duplicat
  assert.throws(()=>E.restoreSession(edit(x=>x.state.incidents[0].providerId='P-01')),/Invalid/);
  assert.throws(()=>E.restoreSession('{'));
 });
+
+test('recovery completion preserves unresolved passenger safety and crew capacity',()=>{
+ const s=E.initialState(),i=E.createIncident(s,'AV-101','immobilized');
+ E.assign(s,i.id,'P-01');E.advance(s,i.id);E.advance(s,i.id);
+ E.flagCustomerDanger(s,i.id,'unsafe_location');
+ const before=JSON.stringify(s);
+ assert.throws(()=>E.advance(s,i.id),/Passenger transfer clearance/);
+ assert.equal(JSON.stringify(s),before);
+ E.dispatchReplacement(s,i.id,'AV-102');E.arriveReplacement(s,i.id);
+ assert.throws(()=>E.advance(s,i.id),/Passenger transfer clearance/);
+ E.completePassengerTransfer(s,i.id,true);E.advance(s,i.id);
+ assert.equal(i.status,'completed');assert.equal(E.kpis(s).available,100);
+});
+test('unflagged passenger replacement also requires transfer before recovery completion',()=>{
+ const s=E.initialState(),i=E.createIncident(s,'AV-101','door_ajar');
+ E.assign(s,i.id,'P-01');E.advance(s,i.id);E.advance(s,i.id);
+ E.dispatchReplacement(s,i.id,'AV-102');
+ const before=JSON.stringify(s);
+ assert.throws(()=>E.advance(s,i.id),/Passenger transfer clearance/);
+ assert.equal(JSON.stringify(s),before);
+ E.arriveReplacement(s,i.id);E.completePassengerTransfer(s,i.id,true);
+ E.advance(s,i.id);assert.equal(E.kpis(s).available,100);
+});
