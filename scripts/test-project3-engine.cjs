@@ -508,3 +508,85 @@ test('unflagged passenger replacement also requires transfer before recovery com
  E.arriveReplacement(s,i.id);E.completePassengerTransfer(s,i.id,true);
  E.advance(s,i.id);assert.equal(E.kpis(s).available,100);
 });
+
+const concurrent={progressRecoveries:true};
+test('six assigned crews recover concurrently with independently calculated deadlines and costs',()=>{
+ const make=()=>{
+  const s=E.initialState();
+  const jobs=s.providers.map((p,n)=>{
+   const i=E.createIncident(s,s.vehicles[n].id,'immobilized');
+   E.assign(s,i.id,p.id);
+   const travel=E.estimateTravel(s.vehicles[n],p);
+   return {i,arrival:5+travel,complete:5+travel+15,cost:p.baseCost};
+  });
+  return {s,jobs};
+ };
+ const a=make(),b=make(),end=Math.max(...a.jobs.map(j=>j.complete));
+ E.runScheduled(a.s,end,concurrent);
+ for(let t=0;t<end;t++)E.runScheduled(b.s,1,concurrent);
+ assert.deepEqual(a.s,b.s);
+ for(const j of a.jobs){
+  assert.equal(j.i.enRouteAt,5);assert.equal(j.i.onSceneAt,j.arrival);
+  assert.equal(j.i.completedAt,j.complete);assert.equal(j.i.cost,j.cost);
+ }
+ assert.equal(a.s.minute,end);
+ assert.ok(end<a.jobs.reduce((n,j)=>n+j.complete,0));
+ assert.equal(E.kpis(a.s).totalCost,a.jobs.reduce((n,j)=>n+j.cost,0));
+ assert.equal(E.kpis(a.s).available,100);assert.equal(E.providerBoard(a.s).filter(p=>p.busy).length,0);
+});
+test('concurrent completion precedes tied arrival and leaves new demand unassigned',()=>{
+ const s=E.initialState(),i=E.createIncident(s,'AV-101','door_ajar');
+ const p=s.providers[0];E.assign(s,i.id,p.id);
+ const due=4+E.estimateTravel(s.vehicles[0],p)+6;
+ E.scheduleIncident(s,due-1,i.vehicleId,'depot');E.scheduleIncident(s,due,i.vehicleId,'depot');
+ const events=E.runScheduled(s,due,concurrent);
+ assert.deepEqual(events.map(e=>e.outcome),['skipped_unavailable','created']);
+ assert.equal(i.completedAt,due);assert.equal(s.incidents[0].status,'queued');
+ assert.equal(s.incidents[0].providerId,null);
+});
+test('concurrent recovery waits for explicit transfer and unresolved tire decision',()=>{
+ const s=E.initialState(),a=E.createIncident(s,'AV-101','immobilized'),b=E.createIncident(s,'AV-102','flat_tire');
+ E.assign(s,a.id,'P-01');E.assign(s,b.id,'P-02');
+ E.flagCustomerDanger(s,a.id,'unsafe_location');E.dispatchReplacement(s,a.id,'AV-103');
+ E.runScheduled(s,120,concurrent);
+ assert.equal(a.status,'on_scene');assert.equal(b.status,'on_scene');
+ assert.equal(a.evacuation.status,'en_route');assert.equal(a.customerSafety.safeAt,null);
+ assert.equal(E.kpis(s).totalCost,0);assert.equal(E.providerBoard(s).filter(p=>p.busy).length,2);
+ E.arriveReplacement(s,a.id);assert.throws(()=>E.completePassengerTransfer(s,a.id,false),/clearance/);
+ E.runScheduled(s,50,concurrent);assert.equal(a.status,'on_scene');
+ E.completePassengerTransfer(s,a.id,true);E.requestRecovery(s,b.id,'P-03');
+ E.runScheduled(s,120,concurrent);
+ assert.equal(a.status,'completed');assert.equal(b.status,'completed');
+ assert.ok(b.recoveryOnSceneAt!==null);assert.equal(E.kpis(s).available,100);
+});
+test('mid-stage cancellation and manual controls invalidate or consume deadlines safely',()=>{
+ const s=E.initialState(),i=E.createIncident(s,'AV-101','door_ajar');
+ E.assign(s,i.id,'P-01');E.runScheduled(s,2,concurrent);
+ assert.equal(i.recoveryDueAt,4);
+ E.cancelProviderAssignment(s,i.id,'Simulated no-show');assert.equal(i.recoveryDueAt,undefined);
+ E.assign(s,i.id,'P-05');E.runScheduled(s,1,concurrent);assert.equal(i.recoveryDueAt,6);
+ E.advance(s,i.id);assert.equal(s.minute,6);assert.equal(i.status,'en_route');
+ E.runScheduled(s,1,concurrent);assert.ok(i.recoveryDueAt>7);
+ E.runScheduled(s,50);assert.equal(i.status,'en_route');assert.equal(i.recoveryDueAt,undefined);
+ E.runScheduled(s,100,concurrent);assert.equal(i.status,'completed');
+ assert.equal(i.cost,125);assert.equal(E.providerBoard(s).filter(p=>p.busy).length,0);
+});
+test('saved concurrent timer resumes deterministically and malformed timers are rejected',()=>{
+ const s=E.initialState(),i=E.createIncident(s,'AV-101','door_ajar');E.assign(s,i.id,'P-01');
+ E.runScheduled(s,2,concurrent);
+ const raw=E.serializeSession(s),restored=E.restoreSession(raw);assert.deepEqual(s,restored);
+ E.runScheduled(s,100,concurrent);E.runScheduled(restored,100,concurrent);assert.deepEqual(s,restored);
+ for(const deadline of [-1,1.25,100000,null]){
+  const x=JSON.parse(raw);x.state.incidents[0].recoveryDueAt=deadline;
+  assert.throws(()=>E.restoreSession(JSON.stringify(x)),/Invalid/);
+ }
+});
+test('new passenger replacement interrupts a timed service stage without releasing crew',()=>{
+ const s=E.initialState(),i=E.createIncident(s,'AV-101','door_ajar');E.assign(s,i.id,'P-01');
+ const arrival=4+E.estimateTravel(s.vehicles[0],s.providers[0]);
+ E.runScheduled(s,arrival+1,concurrent);assert.equal(i.status,'on_scene');assert.equal(i.recoveryDueAt,arrival+6);
+ E.dispatchReplacement(s,i.id,'AV-102');assert.equal(i.recoveryDueAt,undefined);
+ E.runScheduled(s,100,concurrent);assert.equal(i.status,'on_scene');assert.equal(E.providerBoard(s)[0].busy,true);
+ E.arriveReplacement(s,i.id);E.completePassengerTransfer(s,i.id,true);
+ const cleared=s.minute;E.runScheduled(s,6,concurrent);assert.equal(i.completedAt,cleared+6);
+});

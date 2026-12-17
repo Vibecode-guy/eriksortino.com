@@ -99,7 +99,7 @@ function cancelProviderAssignment(s,id,reason){
  const detail=String(reason||'').trim();
  if(!detail||detail.length>200)throw Error('Cancellation reason must be 1–200 characters');
  s.providerCancellations.push({incidentId:i.id,providerId:i.providerId,minute:s.minute,reason:detail});
- i.providerId=null;i.assignedAt=null;i.enRouteAt=null;i.status='queued';return i;
+ delete i.recoveryDueAt;i.providerId=null;i.assignedAt=null;i.enRouteAt=null;i.status='queued';return i;
 }
 function recordAdditionalCharge(s,id,amount,reason){
  const i=incident(s,id),value=Number(amount),detail=String(reason||'').trim();
@@ -233,13 +233,30 @@ function providerAcceptance(s){
  });
 }
 function assign(s,incidentId,providerId){const i=incident(s,incidentId),p=provider(s,providerId);if(i.status!=='queued')throw Error('Incident must be queued');if(!p.capabilities.includes(TYPES[i.type].needs))throw Error('Provider not equipped');if(providerBusy(s,p.id,i.id))throw Error('Provider already assigned to active incident');i.providerId=p.id;i.assignedAt=s.minute;i.status='dispatched';return i;}
-function advance(s,incidentId){const i=incident(s,incidentId),t=TYPES[i.type];if(i.status==='queued')throw Error('Assign provider first');if(i.status==='completed')throw Error('Incident already completed');if(i.type==='flat_tire'&&i.status==='on_scene'&&!i.tireResolution)throw Error('Choose tire service or flatbed recovery before completing');const next={dispatched:'en_route',en_route:'on_scene',on_scene:'completed',recovery_dispatched:'recovery_en_route',recovery_en_route:'recovery_on_scene',recovery_on_scene:'completed'}[i.status];if(!next)throw Error('Invalid state');if(next==='completed'&&((i.customerSafety.danger&&i.customerSafety.safeAt===null)||(i.evacuation&&i.evacuation.status!=='transferred')))throw Error('Passenger transfer clearance required before recovery completion');const mins=i.status==='recovery_dispatched'?8:i.status==='recovery_en_route'?estimateTravel(vehicle(s,i.vehicleId),provider(s,i.recoveryProviderId)):i.status==='recovery_on_scene'?45:i.status==='dispatched'?t.minutes[0]:i.status==='en_route'?estimateTravel(vehicle(s,i.vehicleId),provider(s,i.providerId)):i.type==='flat_tire'&&i.tireResolution==='flatbed'?45:t.minutes[2];s.minute+=mins;i.status=next;if(next==='en_route')i.enRouteAt=s.minute;if(next==='recovery_on_scene')i.recoveryOnSceneAt=s.minute;if(next==='on_scene'){i.onSceneAt=s.minute;i.arrivalProviderId=i.providerId;}if(next==='completed'){i.completedAt=s.minute;i.cost=provider(s,i.providerId).baseCost+(i.recoveryProviderId?provider(s,i.recoveryProviderId).baseCost:0)+(i.type==='flatbed'?125:i.type==='depot'?95:i.type==='flat_tire'&&i.tireResolution==='flatbed'?175:i.type==='flat_tire'?55:0);vehicle(s,i.vehicleId).status='available';}return i;}
+// Both manual and clock-driven recovery use the same transition and safety checks.
+function recoveryStage(s,i){
+const t=TYPES[i.type];if(i.status==='queued')throw Error('Assign provider first');if(i.status==='completed')throw Error('Incident already completed');if(i.type==='flat_tire'&&i.status==='on_scene'&&!i.tireResolution)throw Error('Choose tire service or flatbed recovery before completing');const next={dispatched:'en_route',en_route:'on_scene',on_scene:'completed',recovery_dispatched:'recovery_en_route',recovery_en_route:'recovery_on_scene',recovery_on_scene:'completed'}[i.status];if(!next)throw Error('Invalid state');if(next==='completed'&&((i.customerSafety.danger&&i.customerSafety.safeAt===null)||(i.evacuation&&i.evacuation.status!=='transferred')))throw Error('Passenger transfer clearance required before recovery completion');const mins=i.status==='recovery_dispatched'?8:i.status==='recovery_en_route'?estimateTravel(vehicle(s,i.vehicleId),provider(s,i.recoveryProviderId)):i.status==='recovery_on_scene'?45:i.status==='dispatched'?t.minutes[0]:i.status==='en_route'?estimateTravel(vehicle(s,i.vehicleId),provider(s,i.providerId)):i.type==='flat_tire'&&i.tireResolution==='flatbed'?45:t.minutes[2];return {next,mins};
+}
+function applyRecoveryStage(s,i,next){
+ delete i.recoveryDueAt;
+ i.status=next;if(next==='en_route')i.enRouteAt=s.minute;if(next==='recovery_on_scene')i.recoveryOnSceneAt=s.minute;if(next==='on_scene'){i.onSceneAt=s.minute;i.arrivalProviderId=i.providerId;}if(next==='completed'){i.completedAt=s.minute;i.cost=provider(s,i.providerId).baseCost+(i.recoveryProviderId?provider(s,i.recoveryProviderId).baseCost:0)+(i.type==='flatbed'?125:i.type==='depot'?95:i.type==='flat_tire'&&i.tireResolution==='flatbed'?175:i.type==='flat_tire'?55:0);vehicle(s,i.vehicleId).status='available';}return i;}
+function advance(s,incidentId){
+ const i=incident(s,incidentId),{next,mins}=recoveryStage(s,i);
+ s.minute+=i.recoveryDueAt===undefined?mins:Math.max(0,i.recoveryDueAt-s.minute);return applyRecoveryStage(s,i,next);
+}
+function recoveryBlocked(i){
+ return i.status==='queued'||i.status==='completed'||
+  (i.status==='on_scene'&&i.type==='flat_tire'&&!i.tireResolution)||
+  (['on_scene','recovery_on_scene'].includes(i.status)&&
+   ((i.customerSafety.danger&&i.customerSafety.safeAt===null)||(i.evacuation&&i.evacuation.status!=='transferred')));
+}
 function resolveTire(s,id,outcome){
  const i=incident(s,id);
  if(i.type!=='flat_tire'||i.status!=='on_scene')throw Error('Tire decision requires an on-scene flat tire incident');
  if(!['roadside','flatbed'].includes(outcome))throw Error('Choose roadside service or flatbed recovery');
  const p=provider(s,i.providerId);
  if(outcome==='flatbed'&&!p.capabilities.includes('flatbed'))throw Error('Current provider lacks flatbed capability; assign a flatbed-equipped provider before on-scene arrival');
+ if(i.tireResolution!==outcome)delete i.recoveryDueAt;
  i.tireResolution=outcome;return i;
 }
 function requestRecovery(s,id,providerId,reason='change_of_service'){
@@ -248,7 +265,7 @@ function requestRecovery(s,id,providerId,reason='change_of_service'){
  if(!['change_of_service','incorrect_equipment'].includes(reason))throw Error('Invalid re-dispatch reason');
  if(!p.capabilities.includes('flatbed'))throw Error('Recovery crew must have flatbed capability');
  if(p.id===i.providerId)throw Error('Select a separate recovery provider');if(providerBusy(s,p.id,i.id))throw Error('Recovery provider already assigned');
- i.tireResolution='flatbed';i.recoveryProviderId=p.id;i.recoveryRequestedAt=s.minute;i.redispatchReason=reason;i.status='recovery_dispatched';return i;
+ delete i.recoveryDueAt;i.tireResolution='flatbed';i.recoveryProviderId=p.id;i.recoveryRequestedAt=s.minute;i.redispatchReason=reason;i.status='recovery_dispatched';return i;
 }
 const DANGER_REASONS={exposed_roadway:'Exposed roadway',unsafe_location:'Unsafe location',immediate_risk:'Immediate customer risk'};
 function flagCustomerDanger(s,id,reason){
@@ -256,6 +273,7 @@ function flagCustomerDanger(s,id,reason){
  if(i.status==='completed')throw Error('Cannot flag a completed incident');
  if(!DANGER_REASONS[reason])throw Error('Choose a valid customer danger reason');
  if(i.customerSafety.danger)throw Error('Customer danger already flagged');
+ if(['on_scene','recovery_on_scene'].includes(i.status))delete i.recoveryDueAt;
  i.customerSafety.danger=true;i.customerSafety.reason=reason;i.customerSafety.flaggedAt=s.minute;i.severity='Critical';i.escalated=true;return i.customerSafety;
 }
 function escalateCustomerEmergency(s,id){
@@ -274,6 +292,7 @@ function dispatchReplacement(s,id,replacementId){
  if(i.evacuation)throw Error('Replacement already dispatched');
  if(replacement.id===i.vehicleId||replacement.status!=='available')throw Error('Replacement AV must be a different available vehicle');
  const eta=estimateTravel(vehicle(s,i.vehicleId),replacement);
+ if(['on_scene','recovery_on_scene'].includes(i.status))delete i.recoveryDueAt;
  i.evacuation={replacementId,requestedAt:s.minute,etaMinutes:eta,arrivedAt:null,transferredAt:null,status:'en_route'};
  replacement.status='replacement_en_route';return i.evacuation;
 }
@@ -309,16 +328,40 @@ function scheduleDemand(s,{seed=20261204,count=12,horizon=60}={}){
  batch.sort((a,b)=>a.at-b.at||a.index-b.index);
  return batch.map(e=>scheduleIncident(s,e.at,e.vehicleId,e.type));
 }
-function runScheduled(s,minutes){
- if(!Number.isInteger(minutes)||minutes<0||minutes>1440||!Number.isSafeInteger(s.minute+minutes))throw Error('Invalid scheduler advance');
+// Opt-in concurrent progression: one shared clock, one deadline per eligible
+// recovery stage. At equal effective minutes, recovery transitions precede
+// arrivals; ties within recoveries use stable incident IDs. No dispatch,
+// tire decisions, replacement arrival or passenger clearance is automated.
+function runScheduled(s,minutes,{progressRecoveries=false}={}){
+ if(!Number.isInteger(minutes)||minutes<0||minutes>1440||!Number.isSafeInteger(s.minute+minutes)||typeof progressRecoveries!=='boolean')throw Error('Invalid scheduler advance');
  const target=s.minute+minutes,processed=[];
- const due=(s.scheduledEvents||[]).filter(e=>e.outcome==='pending'&&e.at<=target).sort((a,b)=>a.at-b.at||a.sequence-b.sequence);
- for(const e of due){
-  s.minute=Math.max(s.minute,e.at);
-  e.processedAt=s.minute;
-  if(vehicle(s,e.vehicleId).status!=='available')e.outcome='skipped_unavailable';
-  else {const i=createIncident(s,e.vehicleId,e.type);e.incidentId=i.id;e.outcome='created';}
-  processed.push({...e});
+ const arrivals=(s.scheduledEvents||[]).filter(e=>e.outcome==='pending'&&e.at<=target).sort((a,b)=>a.at-b.at||a.sequence-b.sequence);
+ let index=0;
+ const arm=()=>{
+  for(const i of s.incidents){
+   if(!progressRecoveries||recoveryBlocked(i)){delete i.recoveryDueAt;continue;}
+   if(i.recoveryDueAt===undefined)i.recoveryDueAt=s.minute+recoveryStage(s,i).mins;
+  }
+ };
+ arm();
+ while(true){
+  const arrival=arrivals[index];
+  const recovery=progressRecoveries?s.incidents.filter(i=>i.recoveryDueAt!==undefined&&i.recoveryDueAt<=target)
+   .sort((a,b)=>Math.max(s.minute,a.recoveryDueAt)-Math.max(s.minute,b.recoveryDueAt)||a.id.localeCompare(b.id))[0]:null;
+  if(!arrival&&!recovery)break;
+  if(recovery&&(!arrival||Math.max(s.minute,recovery.recoveryDueAt)<=Math.max(s.minute,arrival.at))){
+   s.minute=Math.max(s.minute,recovery.recoveryDueAt);
+   const {next}=recoveryStage(s,recovery);
+   applyRecoveryStage(s,recovery,next);
+   arm();
+  }else{
+   const e=arrival;index++;
+   s.minute=Math.max(s.minute,e.at);
+   e.processedAt=s.minute;
+   if(vehicle(s,e.vehicleId).status!=='available')e.outcome='skipped_unavailable';
+   else {const i=createIncident(s,e.vehicleId,e.type);e.incidentId=i.id;e.outcome='created';}
+   processed.push({...e});
+  }
  }
  s.minute=target;return processed;
 }
@@ -443,9 +486,11 @@ function validateSession(s){
   requireValid((i.status==='completed')===(i.completedAt!==null)&&(i.status==='queued')===(i.providerId===null));
   for(const p of [i.providerId,i.recoveryProviderId])if(p!==null){requireValid(teams.has(p));if(i.status!=='completed'){requireValid(!busy.has(p));busy.add(p);}}
   if(i.status!=='completed'){requireValid(!active.has(i.vehicleId)&&vehicle(s,i.vehicleId).status==='incident');active.add(i.vehicleId);}
+  if(i.recoveryDueAt!==undefined)requireValid(Number.isSafeInteger(i.recoveryDueAt)&&i.recoveryDueAt>=i.created);
   const c=i.customerSafety;requireValid(c&&typeof c.danger==='boolean'&&time(c.flaggedAt)&&time(c.emergencyEscalatedAt)&&time(c.safeAt));
   if(c.danger){requireValid(c.flaggedAt!==null);if(c.safeAt!==null)requireValid(i.evacuation?.status==='transferred'&&i.evacuation.transferredAt===c.safeAt);}
   if(i.evacuation){const e=i.evacuation;requireValid(ids.has(e.replacementId)&&e.replacementId!==i.vehicleId&&['en_route','awaiting_clearance','transferred'].includes(e.status)&&time(e.requestedAt)&&time(e.arrivedAt)&&time(e.transferredAt));if(e.status!=='transferred')requireValid(vehicle(s,e.replacementId).status===(e.status==='en_route'?'replacement_en_route':'replacement_on_scene'));else requireValid(e.transferredAt!==null&&e.arrivedAt!==null);}
+  if(i.recoveryDueAt!==undefined)requireValid(!recoveryBlocked(i)&&i.recoveryDueAt<=s.minute+recoveryStage(s,i).mins);
  }
  for(const v of s.vehicles)if(v.status==='incident')requireValid(active.has(v.id));
  for(const key of ['providerOffers','providerCancellations','additionalCharges','providerSurveys'])for(const x of s[key])requireValid(incidents.has(x.incidentId)&&teams.has(x.providerId)&&time(x.minute));

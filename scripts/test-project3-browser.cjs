@@ -148,6 +148,29 @@ test('guided recovery and session restoration in desktop and mobile Chromium',as
     await page.locator('#clearSession').click();
     await page.locator('#restoreSession').click();
     await expect(page.locator('#sessionStatus')).toHaveText('No saved session.');
+    // Existing demo has one active crew; add a second manual assignment.
+    await page.locator('#resetSim').click();
+    await expect(page.locator('#progressRecoveries')).not.toBeChecked();
+    await page.locator('#vehicleSelect').selectOption('AV-101');
+    await page.locator('#incidentType').selectOption('door_ajar');
+    await page.locator('#createIncident').click();
+    await page.locator('#assignProvider').click();
+    await page.locator('#flagDanger').click();
+    await page.locator('#progressRecoveries').check();
+    await page.locator('#tickClock').click();
+    await expect(page.locator('#recoveryClockStatus')).toHaveText('2 scheduled recovery stages');
+    const recoveryBefore=Number(await page.locator('#kDone').textContent());
+    for(let step=0;step<20;step++)await page.locator('#tickClock').click();
+    await expect(page.locator('#kDone')).toHaveText(String(recoveryBefore+1));
+    await expect(page.locator('#recoveryClockStatus')).toHaveText('0 scheduled recovery stages');
+    await page.locator('#dispatchReplacement').click();
+    await page.locator('#arriveReplacement').click();
+    await page.locator('#transferClearance').check();
+    await page.locator('#completeTransfer').click();
+    for(let step=0;step<2;step++)await page.locator('#tickClock').click();
+    await expect(page.locator('#kDone')).toHaveText(String(recoveryBefore+2));
+    await page.locator('#resetSim').click();
+    await expect(page.locator('#progressRecoveries')).not.toBeChecked();
     assert.deepEqual(errors,[]);
    }finally{await page.close();}
   }
