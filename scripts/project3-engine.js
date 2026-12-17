@@ -242,7 +242,7 @@ function applyRecoveryStage(s,i,next){
  i.status=next;if(next==='en_route')i.enRouteAt=s.minute;if(next==='recovery_on_scene')i.recoveryOnSceneAt=s.minute;if(next==='on_scene'){i.onSceneAt=s.minute;i.arrivalProviderId=i.providerId;}if(next==='completed'){i.completedAt=s.minute;i.cost=provider(s,i.providerId).baseCost+(i.recoveryProviderId?provider(s,i.recoveryProviderId).baseCost:0)+(i.type==='flatbed'?125:i.type==='depot'?95:i.type==='flat_tire'&&i.tireResolution==='flatbed'?175:i.type==='flat_tire'?55:0);vehicle(s,i.vehicleId).status='available';}return i;}
 function advance(s,incidentId){
  const i=incident(s,incidentId),{next,mins}=recoveryStage(s,i);
- s.minute+=i.recoveryDueAt===undefined?mins:Math.max(0,i.recoveryDueAt-s.minute);return applyRecoveryStage(s,i,next);
+ advanceClockTo(s,s.minute+(i.recoveryDueAt===undefined?mins:Math.max(0,i.recoveryDueAt-s.minute)));return applyRecoveryStage(s,i,next);
 }
 function recoveryBlocked(i){
  return i.status==='queued'||i.status==='completed'||
@@ -299,18 +299,39 @@ function dispatchReplacement(s,id,replacementId){
 function arriveReplacement(s,id){
  const i=incident(s,id),e=i.evacuation;
  if(!e||e.status!=='en_route')throw Error('Replacement must be en route');
- s.minute+=e.etaMinutes;e.arrivedAt=s.minute;e.status='awaiting_clearance';
+ advanceClockTo(s,s.minute+e.etaMinutes);e.arrivedAt=s.minute;e.status='awaiting_clearance';
  vehicle(s,e.replacementId).status='replacement_on_scene';return e;
 }
 function completePassengerTransfer(s,id,clearance){
  const i=incident(s,id),e=i.evacuation;
  if(!e||e.status!=='awaiting_clearance')throw Error('Replacement must arrive before passenger transfer');
  if(clearance!==true)throw Error('Explicit passenger transfer clearance required');
- s.minute+=5;e.transferredAt=s.minute;e.status='transferred';if(i.customerSafety.danger)i.customerSafety.safeAt=s.minute;
+ advanceClockTo(s,s.minute+5);e.transferredAt=s.minute;e.status='transferred';if(i.customerSafety.danger)i.customerSafety.safeAt=s.minute;
  vehicle(s,e.replacementId).status='available';return e;
 }
 function escalate(s,id){const i=incident(s,id);if(i.status==='completed')throw Error('Cannot escalate completed incident');i.escalated=true;return i;}
-function tick(s,minutes=5){if(!Number.isInteger(minutes)||minutes<1||minutes>1440)throw Error('Invalid clock advance');s.minute+=minutes;}
+// Record the first missed minute on each independent SLA clock. This is an
+// internal simulated operator alert, never an emergency call or safety action.
+// For legacy overdue snapshots, record discovery at the next clock step,
+// not an invented historical escalation. Equal-deadline arrivals are on time.
+function advanceClockTo(s,target){
+ if(!Number.isSafeInteger(target)||target<s.minute)throw Error('Invalid clock advance');
+ for(const i of s.incidents){
+  if(i.status==='completed')continue;
+  for(const [kind,start,stop,limit] of [
+   ['response',i.created,i.onSceneAt,i.sla],
+   ['safety',i.customerSafety.flaggedAt,i.customerSafety.safeAt,10]
+  ]){
+   if(start===null||stop!==null||i.slaEscalations?.[kind]!==undefined)continue;
+   const breachAt=start+limit+1;
+   if(target<breachAt)continue;
+   (i.slaEscalations??={})[kind]=Math.max(s.minute,breachAt);
+   i.escalated=true;
+  }
+ }
+ s.minute=target;
+}
+function tick(s,minutes=5){if(!Number.isInteger(minutes)||minutes<1||minutes>1440)throw Error('Invalid clock advance');advanceClockTo(s,s.minute+minutes);}
 // Explicit, serializable incident-arrival scheduler. Manual actions retain their existing clock semantics.
 function scheduleIncident(s,at,vehicleId,type){
  if(!Number.isSafeInteger(at)||at<s.minute)throw Error('Invalid scheduled minute');
@@ -350,20 +371,20 @@ function runScheduled(s,minutes,{progressRecoveries=false}={}){
    .sort((a,b)=>Math.max(s.minute,a.recoveryDueAt)-Math.max(s.minute,b.recoveryDueAt)||a.id.localeCompare(b.id))[0]:null;
   if(!arrival&&!recovery)break;
   if(recovery&&(!arrival||Math.max(s.minute,recovery.recoveryDueAt)<=Math.max(s.minute,arrival.at))){
-   s.minute=Math.max(s.minute,recovery.recoveryDueAt);
+   advanceClockTo(s,Math.max(s.minute,recovery.recoveryDueAt));
    const {next}=recoveryStage(s,recovery);
    applyRecoveryStage(s,recovery,next);
    arm();
   }else{
    const e=arrival;index++;
-   s.minute=Math.max(s.minute,e.at);
+   advanceClockTo(s,Math.max(s.minute,e.at));
    e.processedAt=s.minute;
    if(vehicle(s,e.vehicleId).status!=='available')e.outcome='skipped_unavailable';
    else {const i=createIncident(s,e.vehicleId,e.type);e.incidentId=i.id;e.outcome='created';}
    processed.push({...e});
   }
  }
- s.minute=target;return processed;
+ advanceClockTo(s,target);return processed;
 }
 function responseBreakdown(s,id){
  const i=incident(s,id),e=i.evacuation;
@@ -399,27 +420,28 @@ function safetyMetrics(s){
  const times=safe.map(i=>i.customerSafety.safeAt-i.customerSafety.flaggedAt);
  return {flagged:flagged.length,awaiting:awaiting.length,safe:safe.length,emergencyEscalated:flagged.filter(i=>i.customerSafety.emergencyEscalatedAt!==null).length,meanTimeToSafety:times.length?times.reduce((a,b)=>a+b,0)/times.length:null};
 }
-function incidentSla(s,id){
- const i=incident(s,id);
- const safety=Boolean(i.customerSafety?.danger);
+function slaClock(s,i,safety){
  const limit=safety?10:i.sla;
  const start=safety?i.customerSafety.flaggedAt:i.created;
  const stop=safety?i.customerSafety.safeAt:i.onSceneAt;
  const elapsed=Math.max(0,(stop===null||stop===undefined?s.minute:stop)-start);
  const remaining=limit-elapsed;
  const status=stop!==null&&stop!==undefined?(remaining<0?'breached':'met'):remaining<0?'breached':remaining<=Math.max(5,Math.ceil(limit*.2))?'warning':'on_track';
- return {id:i.id,limit,elapsed,remaining,status,safety,closed:stop!==null&&stop!==undefined};
+ return {id:i.id,limit,elapsed,remaining,status,safety,closed:stop!==null&&stop!==undefined,autoEscalatedAt:i.slaEscalations?.[safety?'safety':'response']??null};
+}
+function incidentSla(s,id){
+ const i=incident(s,id);return slaClock(s,i,Boolean(i.customerSafety?.danger));
 }
 function slaMonitoring(s){
- const items=s.incidents.filter(i=>i.customerSafety?.danger||i.onSceneAt===null).map(i=>incidentSla(s,i.id));
- const open=items.filter(i=>!i.closed);
- return {items,critical:open.filter(i=>i.safety).length,warning:open.filter(i=>i.status==='warning').length,breached:open.filter(i=>i.status==='breached').length};
+ const items=s.incidents.flatMap(i=>[slaClock(s,i,false),...(i.customerSafety?.danger?[slaClock(s,i,true)]:[])]);
+ const open=items.filter(i=>!i.closed),breached=open.filter(i=>i.status==='breached');
+ return {items,critical:open.filter(i=>i.safety).length,warning:open.filter(i=>i.status==='warning').length,breached:breached.length,breachedIncidents:new Set(breached.map(i=>i.id)).size,autoEscalations:items.filter(i=>i.autoEscalatedAt!==null).length};
 }
 function prioritizedIncidents(s){
  const priority=i=>i.customerSafety?.danger&&i.customerSafety.safeAt===null?0:i.status!=='completed'?1:2;
  return s.incidents.slice().sort((a,b)=>priority(a)-priority(b)||a.created-b.created||a.id.localeCompare(b.id));
 }
-function kpis(s){const total=s.vehicles.length,available=s.vehicles.filter(v=>v.status==='available').length,completed=s.incidents.filter(i=>i.completedAt!==null);const times=completed.map(i=>i.onSceneAt-i.created).sort((a,b)=>a-b);const mean=times.length?times.reduce((a,b)=>a+b,0)/times.length:null;const p90=times.length?times[Math.ceil(times.length*.9)-1]:null;const cost=completed.reduce((a,i)=>a+i.cost,0);return {total,available,availabilityPercent:total?100*available/total:0,active:s.incidents.filter(i=>i.status!=='completed').length,completed:completed.length,meanResponse:mean,p90Response:p90,totalCost:cost,breached:s.incidents.filter(i=>i.status!=='completed'&&s.minute-i.created>i.sla).length};}
+function kpis(s){const total=s.vehicles.length,available=s.vehicles.filter(v=>v.status==='available').length,completed=s.incidents.filter(i=>i.completedAt!==null);const times=completed.map(i=>i.onSceneAt-i.created).sort((a,b)=>a-b);const mean=times.length?times.reduce((a,b)=>a+b,0)/times.length:null;const p90=times.length?times[Math.ceil(times.length*.9)-1]:null;const cost=completed.reduce((a,i)=>a+i.cost,0);return {total,available,availabilityPercent:total?100*available/total:0,active:s.incidents.filter(i=>i.status!=='completed').length,completed:completed.length,meanResponse:mean,p90Response:p90,totalCost:cost,breached:slaMonitoring(s).breachedIncidents};}
 function elapsed(s,i){return (i.completedAt===null?s.minute:i.completedAt)-i.created;}
 function vehicleHealth(v){const n=Number(v.id.split('-')[1]);const batteryPercent=22+(n*37%77);const connectivity=n%17===0?'intermittent':'online';const fault=n%23===0?'inspection_required':n%31===0?'sensor_review':'none';return {batteryPercent,connectivity,fault,readiness:v.status!=='available'?'unavailable':batteryPercent<30||connectivity!=='online'||fault!=='none'?'review':'ready'};}
 const DISPATCHERS=['Day Shift Dispatcher','Swing Shift Dispatcher','Overnight Dispatcher'];
@@ -455,7 +477,7 @@ function completePendingAction(s,id,actionId){
 }
 function shiftHandoff(s){
  const active=prioritizedIncidents(s).filter(i=>i.status!=='completed');
- return {minute:s.minute,active:active.length,overdue:active.filter(i=>s.minute-i.created>i.sla).length,
+ return {minute:s.minute,active:active.length,overdue:slaMonitoring(s).breachedIncidents,
   unowned:active.filter(i=>!i.owner).length,unacknowledged:active.filter(i=>i.owner&&i.acknowledgedAt===null).length,
   openActions:active.reduce((n,i)=>n+i.pendingActions.filter(a=>a.doneAt===null).length,0),
   unavailable:s.vehicles.filter(v=>v.status!=='available').length,
@@ -490,6 +512,15 @@ function validateSession(s){
   const c=i.customerSafety;requireValid(c&&typeof c.danger==='boolean'&&time(c.flaggedAt)&&time(c.emergencyEscalatedAt)&&time(c.safeAt));
   if(c.danger){requireValid(c.flaggedAt!==null);if(c.safeAt!==null)requireValid(i.evacuation?.status==='transferred'&&i.evacuation.transferredAt===c.safeAt);}
   if(i.evacuation){const e=i.evacuation;requireValid(ids.has(e.replacementId)&&e.replacementId!==i.vehicleId&&['en_route','awaiting_clearance','transferred'].includes(e.status)&&time(e.requestedAt)&&time(e.arrivedAt)&&time(e.transferredAt));if(e.status!=='transferred')requireValid(vehicle(s,e.replacementId).status===(e.status==='en_route'?'replacement_en_route':'replacement_on_scene'));else requireValid(e.transferredAt!==null&&e.arrivedAt!==null);}
+  if(i.slaEscalations!==undefined){
+   const records=i.slaEscalations;
+   requireValid(records&&typeof records==='object'&&!Array.isArray(records)&&Object.keys(records).length>0&&i.escalated===true);
+   for(const [kind,at] of Object.entries(records)){
+    requireValid(['response','safety'].includes(kind)&&Number.isSafeInteger(at)&&time(at));
+    const start=kind==='response'?i.created:c.flaggedAt,stop=kind==='response'?i.onSceneAt:c.safeAt;
+    requireValid((kind==='response'||c.danger)&&start!==null&&at>=start+(kind==='response'?i.sla:10)+1&&(stop===null||at<=stop));
+   }
+  }
   if(i.recoveryDueAt!==undefined)requireValid(!recoveryBlocked(i)&&i.recoveryDueAt<=s.minute+recoveryStage(s,i).mins);
  }
  for(const v of s.vehicles)if(v.status==='incident')requireValid(active.has(v.id));

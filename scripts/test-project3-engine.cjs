@@ -590,3 +590,60 @@ test('new passenger replacement interrupts a timed service stage without releasi
  E.arriveReplacement(s,i.id);E.completePassengerTransfer(s,i.id,true);
  const cleared=s.minute;E.runScheduled(s,6,concurrent);assert.equal(i.completedAt,cleared+6);
 });
+
+test('automatic response escalation occurs once at first overdue minute, not warning or deadline',()=>{
+ const s=E.initialState(),i=E.createIncident(s,'AV-101','door_ajar');
+ E.runScheduled(s,i.sla-5);assert.equal(E.incidentSla(s,i.id).status,'warning');assert.equal(i.escalated,false);
+ E.runScheduled(s,5);assert.equal(i.slaEscalations,undefined);
+ E.runScheduled(s,1);assert.equal(i.escalated,true);assert.deepEqual(i.slaEscalations,{response:i.sla+1});
+ E.tick(s,40);assert.deepEqual(i.slaEscalations,{response:i.sla+1});assert.equal(E.slaMonitoring(s).autoEscalations,1);
+ assert.equal(i.status,'queued');assert.equal(i.providerId,null);assert.equal(i.cost,0);
+});
+test('response and passenger safety clocks escalate independently with honest clock and incident counts',()=>{
+ const s=E.initialState(),i=E.createIncident(s,'AV-101','door_ajar');
+ E.tick(s,3);E.flagCustomerDanger(s,i.id,'unsafe_location');
+ E.runScheduled(s,10);assert.equal(i.slaEscalations,undefined);
+ E.runScheduled(s,1);assert.deepEqual(i.slaEscalations,{safety:14});
+ E.runScheduled(s,17);assert.deepEqual(i.slaEscalations,{safety:14,response:31});
+ const monitor=E.slaMonitoring(s);assert.equal(monitor.breached,2);assert.equal(monitor.breachedIncidents,1);
+ assert.equal(E.kpis(s).breached,1);assert.equal(E.shiftHandoff(s).overdue,1);
+ assert.equal(i.customerSafety.emergencyEscalatedAt,null);assert.equal(i.customerSafety.safeAt,null);assert.equal(i.evacuation,null);
+ E.dispatchReplacement(s,i.id,'AV-102');E.arriveReplacement(s,i.id);
+ const before=JSON.stringify(s);assert.throws(()=>E.completePassengerTransfer(s,i.id,false),/clearance/);assert.equal(JSON.stringify(s),before);
+ E.completePassengerTransfer(s,i.id,true);assert.equal(E.slaMonitoring(s).breached,1);assert.equal(E.slaMonitoring(s).autoEscalations,2);
+});
+test('same seed large and small clock steps generate identical escalation records with scheduled arrivals',()=>{
+ const make=()=>{const s=E.initialState();E.scheduleIncident(s,2,'AV-101','door_ajar');E.scheduleIncident(s,7,'AV-103','immobilized');return s;};
+ const a=make(),b=make();E.runScheduled(a,90,concurrent);for(let n=0;n<90;n++)E.runScheduled(b,1,concurrent);
+ assert.deepEqual(a,b);
+ for(const i of a.incidents)assert.equal(i.slaEscalations.response,i.created+i.sla+1);
+});
+test('on-time arrival closes response clock including exact deadline; late arrival retains escalation',()=>{
+ const make=offset=>{const s=E.initialState(),i=E.createIncident(s,'AV-101','door_ajar'),p=s.providers[0];
+  const travel=E.estimateTravel(s.vehicles[0],p);E.tick(s,i.sla-4-travel+offset);E.assign(s,i.id,p.id);return {s,i};};
+ for(const offset of [0,1]){
+  const {s,i}=make(offset);E.runScheduled(s,100,concurrent);assert.equal(i.onSceneAt,i.sla+offset);
+  assert.equal(i.slaEscalations?.response,offset?i.sla+1:undefined);
+  assert.equal(E.kpis(s).breached,0);assert.equal(E.slaMonitoring(s).autoEscalations,offset);
+ }
+});
+test('manual clock jumps record exact first missed minute and do not release safety-blocked crews',()=>{
+ const s=E.initialState(),i=E.createIncident(s,'AV-101','immobilized');
+ E.assign(s,i.id,'P-01');E.advance(s,i.id);E.advance(s,i.id);
+ E.flagCustomerDanger(s,i.id,'unsafe_location');const flagged=s.minute;
+ E.dispatchReplacement(s,i.id,'AV-112');E.arriveReplacement(s,i.id);
+ assert.equal(i.slaEscalations.safety,flagged+11);assert.equal(i.customerSafety.safeAt,null);
+ assert.throws(()=>E.advance(s,i.id),/clearance/);assert.equal(E.providerBoard(s)[0].busy,true);
+ E.completePassengerTransfer(s,i.id,true);E.advance(s,i.id);assert.equal(i.status,'completed');
+});
+test('escalation snapshots validate records and legacy overdue sessions record discovery without backdating',()=>{
+ const s=E.initialState(),i=E.createIncident(s,'AV-101','door_ajar');
+ E.tick(s,40);const raw=E.serializeSession(s);assert.deepEqual(E.restoreSession(raw),s);
+ for(const invalid of [{response:30},{response:41},{response:31,unknown:31},{safety:31},null]){
+  const x=JSON.parse(raw);x.state.incidents[0].slaEscalations=invalid;
+  assert.throws(()=>E.restoreSession(JSON.stringify(x)),/Invalid/);
+ }
+ const old=JSON.parse(raw);delete old.state.incidents[0].slaEscalations;old.state.incidents[0].escalated=false;
+ const legacy=E.restoreSession(JSON.stringify(old));E.runScheduled(legacy,0);
+ assert.deepEqual(legacy.incidents[0].slaEscalations,{response:40});assert.equal(legacy.incidents[0].escalated,true);
+});

@@ -163,6 +163,12 @@ test('guided recovery and session restoration in desktop and mobile Chromium',as
     for(let step=0;step<20;step++)await page.locator('#tickClock').click();
     await expect(page.locator('#kDone')).toHaveText(String(recoveryBefore+1));
     await expect(page.locator('#recoveryClockStatus')).toHaveText('0 scheduled recovery stages');
+    await expect(page.locator('#slaAlerts')).toContainText('CUSTOMER SAFETY');
+    await expect(page.locator('#slaAlerts')).toContainText('AUTO ESCALATED');
+    await expect(page.locator('#incidentDetails')).toContainText('Automatic SLA escalation');
+    await expect(page.locator('#incidentDetails')).toContainText('safety · T +');
+    await expect(page.locator('#emergencyEscalation')).toBeEnabled();
+
     await page.locator('#dispatchReplacement').click();
     await page.locator('#arriveReplacement').click();
     await page.locator('#transferClearance').check();
