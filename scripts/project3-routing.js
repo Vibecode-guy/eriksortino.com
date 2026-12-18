@@ -19,7 +19,21 @@ function fallback(origin,destination){
 function fromRoadResponse(response,origin,destination){
  const assumed=fallback(origin,destination);
  if(!response||response.code!=='Ok'||!Array.isArray(response.routes)||!response.routes.length)return assumed;
- const minDistance=Math.max(0,greatCircleKm(origin,destination)*0.99-0.1);
+ // When waypoints are supplied, reject mismatched or excessively snapped endpoints.
+ // Legacy payloads without waypoints remain explicitly unverified.
+ let endpoints=[origin,destination];
+ if(Object.prototype.hasOwnProperty.call(response,'waypoints')){
+  if(!Array.isArray(response.waypoints)||response.waypoints.length!==2)return assumed;
+  endpoints=response.waypoints.map((w,i)=>{
+   if(!w||!Array.isArray(w.location)||w.location.length!==2||!Number.isFinite(w.distance)||w.distance<0||w.distance>250)return null;
+   const p={lon:w.location[0],lat:w.location[1]};
+   if(!validPoint(p))return null;
+   const actual=greatCircleKm([origin,destination][i],p)*1000;
+   return actual<=250&&Math.abs(actual-w.distance)<=25?p:null;
+  });
+  if(endpoints.some(p=>!p))return assumed;
+ }
+ const minDistance=Math.max(0,greatCircleKm(...endpoints)*0.99-0.1);
  // Evaluate alternative routes independently: an invalid first route must not hide a
  // valid alternative. Prefer the shortest valid duration, then distance, then index.
  const candidates=response.routes.map((route,index)=>{
