@@ -122,3 +122,12 @@ test('routing rejects out-of-range destination even when response appears valid'
   assert.throws(()=>R.fromRoadResponse(payload,lax,bad),/Invalid routing coordinates/);
  }
 });
+
+test('supplied waypoints must match requested endpoints and bounded snapping',()=>{
+ const route={code:'Ok',routes:[{duration:1200,distance:25000}]};
+ const points=[lax,downtown].map(p=>({location:[p.lon,p.lat],distance:0}));
+ assert.equal(R.fromRoadResponse({...route,waypoints:points},lax,downtown).basis,'road_network_unverified');
+ for(const waypoints of [null,[],points.slice().reverse(),[{...points[0],distance:251},points[1]],[{location:[lax.lon+.01,lax.lat],distance:0},points[1]],[{...points[0],distance:100},points[1]]]){
+  assert.deepEqual(R.fromRoadResponse({...route,waypoints},lax,downtown),R.fallback(lax,downtown));
+ }
+});
