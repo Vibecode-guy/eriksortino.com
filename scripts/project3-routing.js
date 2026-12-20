@@ -47,5 +47,12 @@ function fromRoadResponse(response,origin,destination){
  const best=candidates[0];
  return {minutes:best.minutes,distanceKm:best.distanceKm,basis:'road_network_unverified',description:'OSRM-compatible route response; road estimate only if source and request are independently verified. No live traffic assumed'};
 }
-return {fallback,fromRoadResponse};
+/* Offline provenance gate. Caller metadata is not independent authentication.
+   No provider is authorized here; operational estimates fail closed until one is. */
+function operationalEstimate(response,origin,destination){
+ const assumed=fallback(origin,destination);
+ const candidate=fromRoadResponse(response,origin,destination);
+ return {...assumed,routingStatus:candidate.basis==='road_network_unverified'?'source_not_verified':'route_unavailable'};
+}
+return {fallback,fromRoadResponse,operationalEstimate};
 });
