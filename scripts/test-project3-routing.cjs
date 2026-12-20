@@ -131,3 +131,11 @@ test('supplied waypoints must match requested endpoints and bounded snapping',()
   assert.deepEqual(R.fromRoadResponse({...route,waypoints},lax,downtown),R.fallback(lax,downtown));
  }
 });
+
+test('operational routing fails closed even for plausible payloads with self-asserted provenance',()=>{
+ const payload={code:'Ok',routes:[{duration:1200,distance:25000}],waypoints:[lax,downtown].map(p=>({location:[p.lon,p.lat],distance:0})),verified:true,source:'OSRM'};
+ const expected=R.fallback(lax,downtown);
+ assert.deepEqual(R.operationalEstimate(payload,lax,downtown),{...expected,routingStatus:'source_not_verified'});
+ assert.deepEqual(R.operationalEstimate(null,lax,downtown),{...expected,routingStatus:'route_unavailable'});
+ assert.throws(()=>R.operationalEstimate(payload,null,downtown),/Invalid routing coordinates/);
+});
