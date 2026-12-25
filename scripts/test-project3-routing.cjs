@@ -139,3 +139,17 @@ test('operational routing fails closed even for plausible payloads with self-ass
  assert.deepEqual(R.operationalEstimate(null,lax,downtown),{...expected,routingStatus:'route_unavailable'});
  assert.throws(()=>R.operationalEstimate(payload,null,downtown),/Invalid routing coordinates/);
 });
+
+test('offline capture preserves cohort order and never promotes unverified routes',async()=>{
+ const {capture}=require('./project3-routing-fixtures.cjs');
+ const pairs=[{id:'a',origin:lax,destination:downtown},{id:'b',origin:downtown,destination:lax}];
+ const metadata={extractSha256:'a'.repeat(64),engineVersion:'test-only'};
+ const request=async()=>({code:'Ok',routes:[{duration:1200,distance:25000}]});
+ const a=await capture(pairs,request,metadata);
+ assert.deepEqual(a,await capture(pairs,request,metadata));
+ assert.deepEqual(a.entries.map(e=>e.id),['a','b']);
+ assert(a.entries.every(e=>e.candidate.basis==='road_network_unverified'&&e.operational.basis==='synthetic_straight_line'));
+ await assert.rejects(capture([pairs[0],pairs[0]],request,metadata),/duplicate/);
+ await assert.rejects(capture(pairs,request,{}),/digest/);
+ await assert.rejects(capture(pairs,async()=>{throw Error('offline');},metadata),/offline/);
+});
