@@ -10,6 +10,7 @@ on:
       - scripts/project3-street-map.js
       - scripts/test-project3-street-map.cjs
       - scripts/project3-routing.js
+      - scripts/project3-routing-fixtures.cjs
       - scripts/test-project3-routing.cjs
       - scripts/project3-geo.js
       - scripts/test-project3-geo.cjs
@@ -44,6 +45,7 @@ jobs:
           node --check scripts/project3-street-map.js
           node --check scripts/test-project3-street-map.cjs
           node --check scripts/project3-routing.js
+          node --check scripts/project3-routing-fixtures.cjs
           node --check scripts/test-project3-routing.cjs
           node --check scripts/project3-geo.js
           node --check scripts/test-project3-geo.cjs
