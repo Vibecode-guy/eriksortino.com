@@ -532,3 +532,10 @@ Add after core simulation and community-inspired prerequisites; inventory existi
 ### 2026-12-20 — offline routing provenance gate verification
 - [x] Refetched implementation `4b9baa744ee9f650f4d2cff0fda220df5d1c37fc` and regression `21a902a25834db119d06e9b200124adcbcfd373f`; both modify only their respective Project 3 routing files. CI [50573702660](https://github.com/Vibecode-guy/eriksortino.com/actions/runs/50573702660), [50573706353](https://github.com/Vibecode-guy/eriksortino.com/actions/runs/50573706353) and browser [50573702641](https://github.com/Vibecode-guy/eriksortino.com/actions/runs/50573702641) succeeded. The gate rejects self-asserted provenance and distinguishes unavailable routes from unverified sources; not wired to dispatch. Deployment unverified.
 - [ ] Permitted routing source still required; public FOSSGIS policy https://routing.openstreetmap.de/about.html prohibits heavy usage and limits requests to one per second. No external route requests, no verified road ETA claims. Next: authorized reproducible routing source and integration tests, then 240-vehicle interactive acceptance. Projects 1/2 unchanged.
+
+
+### 2026-12-25 — Offline routing capture verification
+- [x] Fixture capture and fail-closed regression committed at `ec7203e6` and `8a50227a`; GitHub Actions push run `51796097800` returned completed/success for `8a50227a`.
+- [x] Added fixture generator path trigger and explicit syntax check in CI at `0962d7ae`; source refetched and matched. CI for this change pending verification.
+- [ ] Provision controlled local OSRM, capture actual fixtures, independently validate extract/engine provenance and integrate only verified routes. Preserve synthetic fallback; no live traffic claims.
+- [ ] Verify Pages deployment and 240-vehicle browser acceptance separately.
